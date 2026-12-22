@@ -1,0 +1,51 @@
+# Учебное окружение для UI-тестов (QA Bookings + MongoDB).
+# Это отдельный Compose-проект: свои имя, порты и volume.
+# Стенды предыдущих модулей он не трогает.
+#
+#   запуск:    docker compose -f env/compose.yaml up -d --wait
+#   состояние: docker compose -f env/compose.yaml ps
+#   остановка: docker compose -f env/compose.yaml stop
+#
+#   приложение: http://localhost:8091        Swagger: http://localhost:8091/api-docs
+#   MongoDB:    mongodb://localhost:27028
+name: qa-bookings-ui
+
+services:
+  api:
+    image: qa-bookings-advanced:${APP_TAG:-3.0.0}
+    pull_policy: never          # образ локальный (docker load), из интернета его не скачать
+    init: true                  # чтобы контейнер быстро и чисто останавливался
+    ports:
+      - "127.0.0.1:${UI_PORT:-8091}:3000"
+      - "[::1]:${UI_PORT:-8091}:3000"
+    environment:
+      MONGO_URL: mongodb://mongo:27017/${UI_DB:-qa_bookings_ui}
+      ENABLE_TEST_API: "true"
+      TEST_API_KEY: qa-reset-key
+    depends_on:
+      mongo:
+        condition: service_healthy
+    # приложение готово, когда /ready отвечает 200 (процесс жив и база доступна).
+    # Благодаря этому "up -d --wait" дожидается приложения, а не только контейнера
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ready > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  mongo:
+    image: mongo:7
+    ports:
+      - "127.0.0.1:${UI_MONGO_PORT:-27028}:27017"
+    volumes:
+      - ui-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  ui-data:

@@ -1,0 +1,13 @@
+﻿.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.idea/
+# Ð°Ñ€Ñ‚ÐµÑ„Ð°ÐºÑ‚Ñ‹ Playwright
+test-results/
+playwright-report/
+# ÑÐ¾Ñ…Ñ€Ð°Ð½Ñ‘Ð½Ð½Ð°Ñ Ð°Ð²Ñ‚Ð¾Ñ€Ð¸Ð·Ð°Ñ†Ð¸Ñ Ð½Ðµ Ð´Ð¾Ð»Ð¶Ð½Ð° Ð¿Ð¾Ð¿Ð°Ð´Ð°Ñ‚ÑŒ Ð² Git
+playwright/.auth/
+# ÐºÐ¾Ð¿Ð¸Ð¸ Ñ„Ð°Ð¹Ð»Ð¾Ð² Ð¿Ð¾ÑÐ»Ðµ tools/restore_checkpoint.py
+_backup/

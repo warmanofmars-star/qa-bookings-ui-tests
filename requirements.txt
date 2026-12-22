@@ -1,0 +1,5 @@
+playwright==1.66.0
+pytest-playwright==0.10.0
+pytest==9.2.0
+requests==2.34.2
+pymongo==4.18.3

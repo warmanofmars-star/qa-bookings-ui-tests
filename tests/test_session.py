@@ -11,6 +11,7 @@ from pages.login_page import LoginPage
 
 # Страница выбирается по имени фикстуры, и плагин не видит, что тесту нужен браузер.
 # Без browser_name браузер перезапустился бы, и вход выполнялся бы повторно.
+@pytest.mark.br("BR-08", "§2")
 @pytest.mark.usefixtures("browser_name")
 @pytest.mark.parametrize(
     "page_fixture,user,role,scope",
@@ -36,6 +37,7 @@ def test_session_matches_role(request, page_fixture, user, role, scope):
     expect(LoginPage(page).form).to_be_hidden()
 
 
+@pytest.mark.br("§8")
 def test_user_stays_logged_in_after_reload(user_page: Page):
     header = Header(user_page)
     expect(header.user_name).to_have_text(USER["name"])

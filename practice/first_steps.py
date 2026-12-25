@@ -3,6 +3,7 @@
 Демонстрация преподавателя. Запуск из корня проекта:
     python practice/first_steps.py
 """
+
 import os
 import sys
 
@@ -20,9 +21,7 @@ CHANNEL = "msedge" if sys.platform == "win32" else None
 with sync_playwright() as playwright:
     # Browser: один запущенный браузер. headless=False - с окном,
     # slow_mo - пауза в миллисекундах перед каждым действием, чтобы было видно
-    browser = playwright.chromium.launch(
-        channel=CHANNEL, headless=False, slow_mo=700
-    )
+    browser = playwright.chromium.launch(channel=CHANNEL, headless=False, slow_mo=700)
 
     # BrowserContext: отдельный "чистый профиль" внутри браузера:
     # свои cookies и localStorage

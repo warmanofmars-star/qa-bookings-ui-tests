@@ -1,7 +1,8 @@
 """ДЕМО: тест падает специально. Три поля с подписью Email.
 
-    python -m pytest tests/demos/demo_strict_mode.py --headed
+python -m pytest tests/demos/demo_strict_mode.py --headed
 """
+
 from playwright.sync_api import Page
 
 
@@ -14,5 +15,3 @@ def test_demo_strict_mode(page: Page):
     print("label Пароль, exact:", page.get_by_label("Пароль", exact=True).count())
 
     page.get_by_label("Email").fill("anna@qabookings.test")  # strict mode violation
-
-

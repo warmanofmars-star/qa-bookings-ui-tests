@@ -1,0 +1,49 @@
+# Проверки перед коммитом и push. Установка (один раз, из .venv):
+#   pre-commit install
+# Типы хуков (pre-commit и pre-push) берутся из default_install_hook_types ниже.
+default_install_hook_types: [pre-commit, pre-push]
+# Хуки без явного stages работают только при коммите.
+default_stages: [pre-commit]
+
+repos:
+  # Версия совпадает с ruff в requirements-dev.txt: локально и в хуке один и тот же ruff.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # Часть этих хуков в своём манифесте объявляет и стадию pre-push, а это
+  # перебивает default_stages. Явный stages: при push работают только тесты.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        stages: [pre-commit]
+      - id: end-of-file-fixer
+        stages: [pre-commit]
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        stages: [pre-commit]
+      - id: check-yaml
+        stages: [pre-commit]
+      - id: check-merge-conflict
+        stages: [pre-commit]
+      - id: check-added-large-files
+        stages: [pre-commit]
+
+  - repo: local
+    hooks:
+      # Все тесты перед push. Нужен запущенный стенд; без него хук объясняет,
+      # как поднять стенд или осознанно обойти проверку (git push --no-verify).
+      # language: python — pre-commit сам даёт интерпретатор для скрипта,
+      # а тесты скрипт запускает Python'ом из .venv проекта.
+      - id: pytest-pre-push
+        name: pytest (все тесты, UI-стенд)
+        language: python
+        entry: python scripts/pre_push_tests.py
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [pre-push]

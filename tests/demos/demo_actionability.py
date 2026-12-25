@@ -4,6 +4,7 @@
 
 Читаем в ошибке "Call log": что именно проверял Playwright.
 """
+
 from playwright.sync_api import Page, expect
 
 from config import USER

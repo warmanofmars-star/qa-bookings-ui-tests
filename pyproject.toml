@@ -1,0 +1,30 @@
+# Здесь только настройки инструментов. Проект не устанавливается как пакет,
+# зависимости — в requirements*.in / requirements*.txt.
+
+[tool.ruff]
+# py313, а не py314: ruff не должен переписывать `except (A, B):` в форму
+# `except A, B:` из PEP 758 — она выглядит как синтаксис Python 2 и путает читателя.
+target-version = "py313"
+line-length = 100
+# Служебные каталоги не проверяем. extend-exclude дополняет встроенный список
+# ruff (.git, .venv, venv, __pycache__ и др.), а не заменяет его.
+extend-exclude = [".idea", ".pytest_cache", ".ruff_cache"]
+
+[tool.ruff.lint]
+select = [
+    "E",       # pycodestyle: ошибки стиля
+    "W",       # pycodestyle: предупреждения (пробелы, пустые строки)
+    "F",       # pyflakes: неиспользуемые импорты, неизвестные имена
+    "I",       # isort: порядок импортов
+    "B",       # flake8-bugbear: типичные ловушки Python
+    "UP",      # pyupgrade: современный синтаксис для target-version
+    "PLW1514", # open()/read_text() без явной encoding
+]
+# PLW1514 пока в preview-наборе ruff: включаем preview, но только для
+# явно выбранных правил, чтобы не подтянуть остальные preview-правила групп выше.
+preview = true
+explicit-preview-rules = true
+
+[tool.ruff.lint.isort]
+# Свои модули проекта — отдельной группой после сторонних библиотек.
+known-first-party = ["config"]

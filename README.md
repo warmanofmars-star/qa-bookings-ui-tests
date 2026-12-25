@@ -1,35 +1,44 @@
-# QA Bookings UI tests
+# QA Bookings UI Tests
 
-UI-тесты QA Bookings на Python: Playwright + pytest.
+UI tests for QA Bookings, a small training web app for booking rooms.
+The tests open the app in a real browser and check the login page:
+successful login, rejected login and logout.
 
-## Один раз
+**Please note:** QA Bookings is a training app, not a real product. Its Docker image is private
+and is not included in this repository. Without the image you can read the code, but you cannot
+run the tests.
 
-    python -m pip install -r requirements.txt
-    python -m playwright install chromium
+## Stack
 
-## Перед работой
+- Python 3.14
+- Playwright and pytest
+- Docker Compose for the local test environment
+- ruff, pre-commit and pip-tools for code quality
+- GitHub Actions for code checks (UI tests run locally)
 
-    docker compose -f env/compose.yaml up -d --wait
+## How to run
 
-Приложение: http://localhost:8091
+You need Python 3.14, Docker and the `qa-bookings-advanced:3.0.0` image loaded into Docker.
 
-## Запуск тестов
+Create a virtual environment and activate it:
 
-    python -m pytest                        все тесты, без окна браузера
-    python -m pytest --headed --slowmo 500  с окном, замедленно
-    python -m pytest tests/test_login.py    один файл
+```
+python -m venv .venv
+.venv\Scripts\activate           # Windows
+source .venv/bin/activate        # macOS / Linux
+```
 
-Windows: если запуск с --headed падает с exitCode=3236495362, окно блокирует
-Smart App Control. Откройте тесты в Edge (движок тот же, Chromium):
+Install the packages and the browser, start the app and run the tests:
 
-    python -m pytest --headed --browser-channel msedge
+```
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+docker compose -f env/compose.yaml up -d --wait
+python -m pytest
+```
 
-## После работы
+The app opens at http://localhost:8091.
 
-    docker compose -f env/compose.yaml stop
+## More information
 
-## Восстановить контрольную точку
-
-    python tools/restore_checkpoint.py путь/к/CP-1B.zip
-
-Ваши изменённые файлы перед заменой копируются в папку _backup.
+Setup, test options and development rules (in Russian): [docs/development.md](docs/development.md).

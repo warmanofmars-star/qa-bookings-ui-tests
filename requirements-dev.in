@@ -1,0 +1,9 @@
+# Инструменты разработчика поверх runtime-зависимостей.
+# -c: общие пакеты берутся ровно тех версий, что в requirements.txt.
+# Lock-файл: pip-compile --allow-unsafe --generate-hashes --strip-extras requirements-dev.in
+-c requirements.txt
+-r requirements.in
+
+ruff
+pre-commit
+pip-tools

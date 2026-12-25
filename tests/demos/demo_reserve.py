@@ -1,7 +1,8 @@
 """RESERVE занятия 1. Обычный прогон этот файл не собирает.
 
-    python -m pytest tests/demos/demo_reserve.py
+python -m pytest tests/demos/demo_reserve.py
 """
+
 import re
 
 from playwright.sync_api import Page, expect

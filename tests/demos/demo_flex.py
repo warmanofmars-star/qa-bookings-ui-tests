@@ -1,7 +1,8 @@
 """FLEX занятия 1. Обычный прогон этот файл не собирает.
 
-    python -m pytest tests/demos/demo_flex.py
+python -m pytest tests/demos/demo_flex.py
 """
+
 from datetime import date, timedelta
 
 import pytest
@@ -18,11 +19,14 @@ def log_in(page, email, password):
     form.get_by_role("button", name="Войти").click()
 
 
-@pytest.mark.parametrize("email, password, message", [
-    ("anna@qabookings.test", "wrong-password", "Email or password is incorrect"),
-    ("nobody@qabookings.test", "Anna123!", "Email or password is incorrect"),
-    ("", "", "Request validation failed"),
-])
+@pytest.mark.parametrize(
+    "email, password, message",
+    [
+        ("anna@qabookings.test", "wrong-password", "Email or password is incorrect"),
+        ("nobody@qabookings.test", "Anna123!", "Email or password is incorrect"),
+        ("", "", "Request validation failed"),
+    ],
+)
 def test_login_is_rejected(page: Page, email, password, message):
     log_in(page, email, password)
 

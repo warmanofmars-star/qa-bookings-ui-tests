@@ -1,0 +1,52 @@
+# Проверки качества кода на GitHub. Стенда QA Bookings и браузера здесь нет, поэтому
+# UI-тесты не запускаются: только хуки стадии pre-commit и сбор тестов pytest.
+name: lint
+
+on:
+  # push только в main: ветка с PR проверяется событием pull_request, без двойного запуска.
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Новый push в PR отменяет старый прогон, прогоны main не отменяются.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request'
+    && format('pr-{0}', github.event.pull_request.number)
+    || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          # Кэш pip; ключ меняется вместе с lock-файлом.
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Установка зависимостей (lock-файл с хэшами)
+        run: python -m pip install -r requirements-dev.txt
+
+      # Окружения хуков pre-commit (ruff, pre-commit-hooks) — тоже в кэш.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: pre-commit (без хука с тестами)
+        # pytest-pre-push привязан к стадии pre-push и здесь и так не запустился бы;
+        # SKIP — явная страховка: тестам нужен стенд, которого в Actions нет.
+        env:
+          SKIP: pytest-pre-push
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Тесты импортируются и собираются (без браузера и запросов к стенду)
+        run: python -m pytest --collect-only -q

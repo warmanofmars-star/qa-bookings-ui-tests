@@ -1,7 +1,8 @@
 """ДЕМО: rows.count() не ждёт, expect ждёт. Последний assert падает специально.
 
-    python -m pytest tests/demos/demo_rows_count.py -s --headed
+python -m pytest tests/demos/demo_rows_count.py -s --headed
 """
+
 from playwright.sync_api import Page, expect
 
 from config import USER

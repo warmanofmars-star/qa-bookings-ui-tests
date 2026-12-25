@@ -50,6 +50,10 @@ def shift_date(iso_date, days):
     return (date.fromisoformat(iso_date) + timedelta(days=days)).isoformat()
 
 
+def nights_between(check_in, check_out):
+    return (date.fromisoformat(check_out) - date.fromisoformat(check_in)).days
+
+
 def booking_data(tag, slot=None, **changes):
     """Правильные данные брони; changes заменяют отдельные поля.
 

@@ -3,12 +3,9 @@
 import pytest
 from playwright.sync_api import expect
 
+from checks import money
 from data.builders import free_slot, shift_date
 from data.rooms import ALL_ROOMS, category_of, expected_price
-
-
-def money(amount):
-    return f"${amount:,}"
 
 
 @pytest.mark.br("BR-01", "§3")

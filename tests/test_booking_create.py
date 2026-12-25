@@ -3,17 +3,12 @@
 import pytest
 from playwright.sync_api import expect
 
+from checks import expect_row
 from config import ADMIN, USER
 from data.builders import free_slot, shift_date
-from data.rooms import DELUXE, STANDARD, SUITE, category_of, expected_price
+from data.rooms import DELUXE, STANDARD, SUITE, expected_price
 from pages.bookings_page import BookingsPage
 from pages.notification import SuccessNotification
-
-
-def screen_date(iso_date):
-    """2030-06-10 → 10.06.2030, как в таблице."""
-    year, month, day = iso_date.split("-")
-    return f"{day}.{month}.{year}"
 
 
 # Страница выбирается по имени фикстуры, browser_name нужен по той же причине,
@@ -36,17 +31,8 @@ def test_created_booking_is_shown(request, new_booking, saved_bookings, api_as, 
     expect(notification.title).to_have_text("Бронирование создано")
     expect(notification.text).to_contain_text(data["name"])
 
-    row = bookings_page.row_of(data["email"])
     total = expected_price(data["roomNumber"], nights=3)
-    expect(row.guest_name).to_have_text(data["name"])
-    expect(row.guest_email).to_have_text(data["email"])
-    expect(row.room).to_have_text(str(data["roomNumber"]))
-    expect(row.category).to_have_text(category_of(data["roomNumber"]).name)
-    expect(row.check_in).to_have_text(screen_date(data["checkIn"]))
-    expect(row.check_out).to_have_text(screen_date(data["checkOut"]))
-    expect(row.guests).to_have_text("2")
-    expect(row.total).to_have_text(f"${total} 3 ноч.", use_inner_text=True)
-    expect(row.status).to_have_text("pending")
+    expect_row(bookings_page.row_of(data["email"]), {**data, "status": "pending"})
 
     # На сервере то же самое, и бронь видна её создателю.
     [saved] = saved_bookings()

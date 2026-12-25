@@ -14,24 +14,24 @@ All file names below are in `tests/`.
 | Rule | Status | Covered by | Missing |
 |---|---|---|---|
 | BR-01 Room exists | ✅ | `test_booking_price.py`: the list has exactly rooms 1–50. The form cannot send any other room; wrong values are checked in the API project | — |
-| BR-02 Valid dates | ⚠️ | `test_booking_create.py`: 1 and 30 nights, check-in today. `test_booking_errors.py`: 0 and 31 nights, check-out before check-in, check-in yesterday, empty dates | Editing a booking |
-| BR-03 Number of guests | ⚠️ | `test_booking_create.py`: maximum for each category. `test_booking_errors.py`: maximum + 1, zero, empty | Editing a booking |
-| BR-04 No overlap | ⚠️ | `test_booking_overlap.py`: dates taken by another user, check-in on the check-out day, place of a cancelled booking. All overlap combinations are in the API project | Editing a booking |
-| BR-05 Price | ⚠️ | `test_booking_price.py`: price in the form and in the table for rooms 1, 30, 31, 45, 46, 50 with 1 and 30 nights; new price after a change of room or dates; no price when nights cannot be counted. `test_booking_create.py`: status `pending`. Ignored client values are in the API project | Editing a booking |
-| BR-06 Status changes | ❌ | Rules are in the API project | Confirm and cancel buttons |
-| BR-07 Cancelled booking is frozen | ❌ | Rule is in the API project | What the table offers for a cancelled booking |
-| BR-08 Access to data | ⚠️ | `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. Access by id is in the API project | A user does not see other people's bookings in the table; admin sees all |
-| BR-09 Delete | ❌ | Rule is in the API project | Delete button: only for admin; the row disappears |
+| BR-02 Valid dates | ✅ | `test_booking_create.py`: 1 and 30 nights, check-in today. `test_booking_errors.py`: 0 and 31 nights, check-out before check-in, check-in yesterday, empty dates. `test_booking_edit.py`: 0 and 31 nights, check-in yesterday when editing | — |
+| BR-03 Number of guests | ✅ | `test_booking_create.py`: maximum for each category. `test_booking_errors.py`: maximum + 1, zero, empty. `test_booking_edit.py`: 4 guests moved from a suite to a standard room | — |
+| BR-04 No overlap | ✅ | `test_booking_overlap.py`: dates taken by another user, check-in on the check-out day, place of a cancelled booking. `test_booking_edit.py`: move to dates taken by another user; new dates may overlap the old dates of the same booking. `test_booking_actions.py`: place of a deleted booking. All overlap combinations are in the API project | — |
+| BR-05 Price | ✅ | `test_booking_price.py`: price in the form and in the table for rooms 1, 30, 31, 45, 46, 50 with 1 and 30 nights; new price after a change of room or dates; no price when nights cannot be counted. `test_booking_create.py`: status `pending`. `test_booking_edit.py`: new price in the form, in the table and on the server after a change of room and dates. Ignored client values are in the API project | — |
+| BR-06 Status changes | ✅ | `test_booking_actions.py`: buttons for each status; all three allowed changes; declined cancellation. `test_booking_edit.py`: a confirmed booking stays confirmed after editing. `test_booking_stale.py`: a cancelled booking cannot be confirmed. All forbidden changes are in the API project | — |
+| BR-07 Cancelled booking is frozen | ✅ | `test_booking_actions.py`: no edit, confirm or cancel buttons for a cancelled booking. `test_booking_stale.py`: a form opened before the cancellation is not saved | — |
+| BR-08 Access to data | ✅ | `test_booking_access.py`: a user does not see a booking of another user; admin sees both, and edits, confirms and cancels a user's booking without changing its owner. `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. Access by id is in the API project | — |
+| BR-09 Delete | ✅ | `test_booking_actions.py`: the button is only for admin; the window names the booking id; declined and accepted deletion; the dates are free again. `test_booking_stale.py`: actions on a deleted booking. Statistics and reports after deletion are in the API project | — |
 | BR-10 Statistics | ❌ | Numbers are in the API project | Statistics screen |
-| BR-11 Errors | ⚠️ | `test_booking_errors.py`: the form names and highlights the wrong fields, keeps the input, creates nothing, and the error goes away after the fix. `test_login.py`: login errors. Response format is in the API project | Errors on other screens |
+| BR-11 Errors | ⚠️ | `test_booking_errors.py`: the form names and highlights the wrong fields, keeps the input, creates nothing, and the error goes away after the fix. `test_booking_edit.py`: the same when editing, and the booking is not changed. `test_booking_stale.py`: errors 409 and 404 for a booking that was cancelled or deleted. `test_login.py`: login errors. Response format is in the API project | Errors on other screens |
 
 ## Other sections of the requirements
 
 | Section | Status | Covered by | Missing |
 |---|---|---|---|
-| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`: user and admin | What an anonymous visitor can see; actions only for admin |
+| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`, `test_booking_access.py`: user and admin. `test_booking_actions.py`: buttons for each role | What an anonymous visitor can see |
 | §3 Rooms | ✅ | `test_booking_price.py`: category, capacity and price of all 50 rooms in the form | — |
-| §4 Booking fields | ⚠️ | `test_booking_create.py`: name of 2 and 100 characters, empty, short and 500-character notes, no 501st character. `test_booking_errors.py`: name of 0, 1 and 101 characters or only spaces; empty and wrong e-mail | Editing a booking |
+| §4 Booking fields | ✅ | `test_booking_create.py`: name of 2 and 100 characters, empty, short and 500-character notes, no 501st character. `test_booking_errors.py`: name of 0, 1 and 101 characters or only spaces; empty and wrong e-mail. `test_booking_edit.py`: each field changed alone and all together, notes cleared, wrong name and e-mail | — |
 | §5 Business rules | — | See the table above | — |
 | §6 Search, filters, sorting, pages | ❌ | Rules are in the API project | Filters, sorting and pages on the screen |
 | §7 Reports | ❌ | Rules are in the API project | Reports screen |
@@ -44,9 +44,9 @@ All file names below are in `tests/`.
 | Login | ✅ | `test_login.py`, `test_smoke.py` | — |
 | Registration | ❌ | — | Everything |
 | Header | ⚠️ | `test_session.py`, `test_login.py`: name, role, logout | Navigation between sections |
-| Bookings table | ⚠️ | `test_booking_create.py`: every value of a new row except ID and creation time | Filters, sorting, pages, buttons in the row |
-| New booking window | ✅ | All `test_booking_*.py`. `test_booking_window.py`: Cancel, cross and Escape; a clean form when opened again; double click creates one booking | — |
-| Edit booking window | ❌ | — | Everything |
+| Bookings table | ⚠️ | `test_booking_create.py`, `test_booking_edit.py`: every value of a new and of a changed row except creation time. `test_booking_actions.py`: buttons in the row | Filters, sorting, pages |
+| New booking window | ✅ | `test_booking_create.py`, `test_booking_errors.py`, `test_booking_overlap.py`, `test_booking_price.py`. `test_booking_window.py`: Cancel, cross and Escape; a clean form when opened again; double click creates one booking. `test_booking_edit.py`: its own initial values after editing | — |
+| Edit booking window | ✅ | `test_booking_edit.py`: booking data in the form, saving, rejection, Cancel, cross and Escape. `test_booking_stale.py`: saving after the booking was cancelled or deleted | — |
 | Rooms | ❌ | — | Search for free rooms, booking from a room card |
 | Statistics | ❌ | — | Everything |
 | Reports | ❌ | — | Everything |
@@ -60,7 +60,10 @@ does now, not a requirement. If the answer is different, the test must be change
 1. **Language of errors.** The screen is in Russian, but messages from the server are in English
    (“Request validation failed”, “checkOut must be later than checkIn”). Is this intended?
    *Assumption:* the English text is expected by `test_booking_errors.py` (“Request validation failed”),
-   `test_occupied_dates_are_rejected` (“Room N is already booked”) and `test_login_is_rejected`.
+   `test_occupied_dates_are_rejected` and `test_booking_cannot_be_moved_to_occupied_dates`
+   (“Room N is already booked”), `test_login_is_rejected`, the rejection tests in `test_booking_edit.py`
+   (“Request validation failed”), `test_cancelled_booking_cannot_be_saved`
+   (“A cancelled booking cannot be modified”) and `test_deleted_booking_cannot_be_saved` (“Booking … not found”).
    If the messages are translated, these tests will fail.
 2. **Price for dates that will be rejected.** The form hides the price when nights cannot be counted
    (empty dates, 0 nights, check-out before check-in). But it shows a price for 31 nights
@@ -75,11 +78,13 @@ does now, not a requirement. If the answer is different, the test must be change
    No test checks the mixed example above.
 4. **Taken dates: which field is wrong?** The app highlights only check-in. `openapi.yaml` has one example
    with `checkIn` and one without any field.
-   No test relies on this: `test_occupied_dates_are_rejected` does not check the field.
+   No test relies on this: `test_occupied_dates_are_rejected` and
+   `test_booking_cannot_be_moved_to_occupied_dates` do not check the field.
 5. **Values in a new form.** The app fills in the name and e-mail of the current user, room 1, 1 guest and
    a stay of 2 nights that starts in a week. Is this the right set of values?
    *Assumption:* `test_closed_window_forgets_input` expects a reopened form to have the same values
-   as the first time. No test checks the values themselves.
+   as the first time, and `test_new_booking_after_edit` expects the same after editing another booking.
+   No test checks the values themselves.
 6. **Error after editing.** The old error and highlighting stay until the form is sent again.
    Should they disappear as soon as the field is changed?
    *Assumption:* `test_errors_disappear_as_fields_are_fixed` expects them to be gone after the form is
@@ -95,10 +100,44 @@ does now, not a requirement. If the answer is different, the test must be change
 9. **How the booking window works.** The requirements say nothing about the window itself.
    *Assumption:* the tests expect the following, as set in the test task:
    - Cancel, the cross and Escape close the window, and the input is forgotten
-     (`test_closed_window_forgets_input`);
+     (`test_closed_window_forgets_input`, `test_closed_edit_window_saves_nothing`);
    - a double click creates one booking (`test_double_click_creates_one_booking`);
    - after a rejection the window stays open, keeps the input and highlights the wrong fields
-     (`test_booking_errors.py`; `test_occupied_dates_are_rejected` without the highlighting);
+     (`test_booking_errors.py`, `test_booking_edit.py`; `test_occupied_dates_are_rejected` and
+     `test_booking_cannot_be_moved_to_occupied_dates` without the highlighting);
    - after success the window closes (all tests that create a booking) and a notification appears
-     (`test_created_booking_is_shown`, `test_double_click_creates_one_booking`);
-   - the price is shown before the booking is created (`test_booking_price.py`).
+     (`test_created_booking_is_shown`, `test_double_click_creates_one_booking`, `test_booking_edit.py`);
+   - the price is shown before the booking is created (`test_booking_price.py`) or changed
+     (`test_edit_form_shows_booking`, `test_price_follows_new_room_and_dates`);
+   - the title of the edit window contains the booking id (`test_edit_form_shows_booking`).
+10. **May a user confirm their own booking?** §2 lets a user create, view, edit and cancel bookings and does not
+    mention confirming. BR-06 does not limit the role. In the app a user has the button, and it works.
+    *Assumption:* `test_row_offers_only_allowed_actions[user-pending]` expects the button and
+    `test_status_is_changed[pending-confirmed]` expects it to work. If only admin may confirm,
+    both tests must be changed.
+11. **Confirmation and notifications.** The requirements do not say which actions ask for confirmation or what
+    the messages say. In the app Cancel and Delete ask, Confirm does not. Escape does not close
+    the confirmation window, although it closes the booking window. Is this intended?
+    *Assumption:* `test_status_is_changed`, `test_declined_cancellation_changes_nothing`,
+    `test_declined_deletion_keeps_booking` and `test_admin_deletes_booking` expect the window for Cancel and Delete,
+    no window for Confirm, and the booking id in the window for Delete.
+    `test_status_is_changed`, `test_admin_deletes_booking` and `test_booking_edit.py` expect the titles
+    “Статус изменён”, “Бронирование удалено” and “Бронирование обновлено”.
+    No test checks Escape in the confirmation window.
+12. **The table after an error.** If a booking was cancelled or deleted elsewhere, the action shows an error,
+    but the table is not refreshed: the row keeps the old status and all the old buttons.
+    Should the table be refreshed? No test checks this.
+13. **Edit button for a booking cancelled elsewhere.** The form opens as usual, with no message that the booking
+    can no longer be changed. The error appears only after Save. Should the form open at all?
+    No test checks this.
+14. **The form after a failed save.** If the booking was cancelled or deleted elsewhere, the form stays open
+    with the error text but without the error code; the notifications for other actions show the code.
+    *Assumption:* `test_cancelled_booking_cannot_be_saved` and `test_deleted_booking_cannot_be_saved` expect
+    the error inside the form. They do not check that the form stays open.
+    `test_cancelled_booking_cannot_be_confirmed` and `test_action_on_deleted_booking_shows_error` expect
+    the code in the notification.
+15. **Double click on Confirm.** The button is not blocked, so two requests are sent. In three tries of three both got `200` and
+    two success notifications appeared. When the requests were slowed down, the second got `409`, and the user saw
+    a success and an error together. The booking is confirmed once in both cases. Two `200` answers contradict
+    BR-06 (a change to the same status is `409`): this is a defect of the server. What the screen should do is
+    not described. No test checks this. A double click on Save sends one request and shows one notification.

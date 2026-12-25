@@ -27,4 +27,4 @@ explicit-preview-rules = true
 
 [tool.ruff.lint.isort]
 # Свои модули проекта — отдельной группой после сторонних библиотек.
-known-first-party = ["api", "config", "data", "pages"]
+known-first-party = ["api", "checks", "config", "data", "pages"]

@@ -1,8 +1,8 @@
 # QA Bookings UI Tests
 
 UI tests for QA Bookings, a small training web app for booking rooms.
-The tests open the app in a real browser and check login, logout and creating a booking:
-rooms, prices, dates, guests, form errors and the new row in the table.
+The tests open the app in a real browser and check login, logout and work with bookings:
+creating, editing, confirming, cancelling and deleting them, prices, form errors, the table and access rights.
 Each test creates its own data and deletes it afterwards.
 
 What is covered and what is missing: [docs/COVERAGE.md](docs/COVERAGE.md).

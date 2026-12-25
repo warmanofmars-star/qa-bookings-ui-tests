@@ -80,6 +80,22 @@ def bookings_page(booking_tag, user_page):
     return BookingsPage(user_page)
 
 
+@pytest.fixture
+def open_bookings(request, booking_tag, new_context):
+    """Функция: открыть «Бронирования» от имени USER или ADMIN.
+
+    Нужна, когда бронь должна появиться раньше страницы или в тесте две роли.
+    booking_tag стоит перед new_context, чтобы уборка шла после закрытия страниц.
+    """
+    states = {USER["email"]: "user_state", ADMIN["email"]: "admin_state"}
+
+    def open_as(user):
+        state = request.getfixturevalue(states[user["email"]])
+        return BookingsPage(open_app(new_context, state))
+
+    return open_as
+
+
 @pytest.fixture(scope="session")
 def api_as(base_url):
     """Клиент API от нужного пользователя: api_as(USER). Вход — один раз за прогон."""
@@ -126,10 +142,19 @@ def new_booking(booking_tag):
 
 @pytest.fixture
 def create_booking(api_as, new_booking):
-    """Готовая бронь через API: create_booking(OTHER_USER) возвращает ответ сервера."""
+    """Готовая бронь через API: create_booking(OTHER_USER) возвращает ответ сервера.
 
-    def create(user):
-        return api_as(user).create(new_booking())
+    Статус и данные можно задать: create_booking(USER, "confirmed", free_slot(room=46), guests=4).
+    """
+
+    def create(user, status="pending", slot=None, **changes):
+        booking = api_as(user).create(new_booking(slot, **changes))
+        # Статус меняет администратор: может ли user подтвердить бронь, требования не говорят.
+        if status == "confirmed":
+            return api_as(ADMIN).confirm(booking["id"])
+        if status == "cancelled":
+            return api_as(ADMIN).cancel(booking["id"])
+        return booking
 
     return create
 

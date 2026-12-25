@@ -1,8 +1,8 @@
 # QA Bookings UI Tests
 
 UI tests for QA Bookings, a small training web app for booking rooms.
-The tests open the app in a real browser and check the login page:
-successful login, rejected login and logout.
+The tests open the app in a real browser and check successful login, rejected login, logout
+and what a signed-in user or admin sees.
 
 **Please note:** QA Bookings is a training app, not a real product. Its Docker image is private
 and is not included in this repository. Without the image you can read the code, but you cannot

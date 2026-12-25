@@ -1,31 +1,26 @@
+"""Вход и выход через настоящую форму, без готового входа."""
+
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import expect
 
 from config import USER
+from pages.bookings_page import BookingsPage
+from pages.header import Header
 
 
-def test_is_shown(page: Page):
-    page.goto("/")
-
-    expect(page).to_have_title(re.compile("QA Bookings"))
-    expect(page.get_by_role("heading", name="Добро пожаловать")).to_be_visible()
-    expect(page.get_by_role("button", name="Войти")).to_be_visible()
+def test_login_page_is_shown(login_page):
+    expect(login_page.page).to_have_title(re.compile("QA Bookings"))
+    expect(login_page.heading).to_be_visible()
+    expect(login_page.submit_button).to_be_visible()
 
 
-def test_user_can_log_in(page: Page):
-    page.goto("/")
+def test_user_can_log_in(login_page):
+    login_page.login(USER["email"], USER["password"])
 
-    form = page.get_by_test_id("login-form")
-    form.get_by_label("Email").fill(USER["email"])
-    form.get_by_label("Пароль").fill(USER["password"])
-    form.get_by_role("button", name="Войти").click()
-
-    expect(page.get_by_test_id("user-name")).to_have_text("Anna Levi")
-    rows = page.get_by_test_id("booking-row")
-    expect(rows.first).to_be_visible()
-    assert rows.count() > 0
+    expect(Header(login_page.page).user_name).to_have_text(USER["name"])
+    expect(BookingsPage(login_page.page).rows.first).to_be_visible()
 
 
 @pytest.mark.parametrize(
@@ -37,48 +32,19 @@ def test_user_can_log_in(page: Page):
     ],
     ids=["wrong_password", "unknown_email", "empty_email"],
 )
-def test_login_is_rejected(page: Page, email, password, message):
-    page.goto("/")
+def test_login_is_rejected(login_page, email, password, message):
+    login_page.login(email, password)
 
-    form = page.get_by_test_id("login-form")
-    form.get_by_label("Email").fill(email)
-    form.get_by_label("Пароль").fill(password)
-    form.get_by_role("button", name="Войти").click()
-
-    expect(page.get_by_test_id("login-error")).to_contain_text(message)
-    expect(form).to_be_visible()
+    expect(login_page.error).to_contain_text(message)
+    expect(login_page.form).to_be_visible()
+    expect(Header(login_page.page).user_block).to_be_hidden()
 
 
-def test_user_can_log_out(page: Page):
-    page.goto("/")
+def test_user_can_log_out(login_page):
+    header = Header(login_page.page)
+    login_page.login(USER["email"], USER["password"])
+    expect(header.user_name).to_have_text(USER["name"])
 
-    form = page.get_by_test_id("login-form")
-    form.get_by_label("Email").fill(USER["email"])
-    form.get_by_label("Пароль").fill(USER["password"])
-    form.get_by_role("button", name="Войти").click()
+    header.logout()
 
-    expect(page.get_by_test_id("user-name")).to_have_text("Anna Levi")
-
-    page.get_by_role("button", name="Выйти").click()
-    expect(page.get_by_test_id("login-form")).to_be_visible()
-
-
-# def test_practice_locators(page:Page):
-#     page.goto("/")
-#
-#     button = page.get_by_role("button",name="Войти")
-#     expect(button).to_be_visible()
-#
-#     form = page.get_by_test_id("login-form")
-#     expect(form).to_be_visible()
-#
-#     email = form.get_by_label("Email")
-#     expect(email).to_be_visible()
-#
-#     page.get_by_test_id("login-form").get_by_label("Email")
-#     page.get_by_role("textbox",name="Email")
-#     page.get_by_test_id("login-email")
-#
-#
-#     email.fill("test@gmail.com")
-#     expect(email).to_have_value("test@gmail.com")
+    expect(login_page.form).to_be_visible()

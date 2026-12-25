@@ -5,8 +5,9 @@
 playwright>=1.66.0
 pytest-playwright>=0.10.0
 pytest>=9.2.0
-# requests и pymongo тесты пока не используют: они понадобятся на следующих уроках.
+# requests — подготовка и уборка данных через API (api/bookings_api.py).
 requests>=2.34.2
+# pymongo тесты пока не используют: понадобится на следующих уроках.
 pymongo>=4.18.3
 # Нужна pytest только в Windows. Если собрать lock-файл в Linux, без этой строки colorama
 # в него не попадёт: установка с хэшами в Windows сломается. Маркер sys_platform не помогает.

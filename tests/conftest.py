@@ -1,7 +1,12 @@
+import uuid
+
 import pytest
 from playwright.sync_api import Page
 
+from api.bookings_api import BookingsApi
 from config import ADMIN, BASE_URL, USER
+from data.builders import booking_data
+from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
 
@@ -64,3 +69,72 @@ def user_page(new_context, user_state):
 def admin_page(new_context, admin_state):
     """Открытое приложение, вошёл администратор."""
     return open_app(new_context, admin_state)
+
+
+@pytest.fixture
+def bookings_page(booking_tag, user_page):
+    """Раздел «Бронирования», вошёл обычный пользователь.
+
+    booking_tag стоит первым, чтобы уборка шла после закрытия страницы.
+    """
+    return BookingsPage(user_page)
+
+
+@pytest.fixture(scope="session")
+def api_as(base_url):
+    """Клиент API от нужного пользователя: api_as(USER). Вход — один раз за прогон."""
+    clients = {}
+
+    def get_client(user):
+        if user["email"] not in clients:
+            clients[user["email"]] = BookingsApi(base_url, user)
+        return clients[user["email"]]
+
+    return get_client
+
+
+def find_by_tag(api, tag):
+    return [item for item in api.last_bookings() if tag in item["name"] or tag in item["email"]]
+
+
+@pytest.fixture
+def booking_tag(api_as):
+    """Уникальная метка теста. После теста, даже упавшего, все брони с ней удаляются."""
+    admin_api = api_as(ADMIN)
+    tag = f"ui-{uuid.uuid4().hex[:10]}"
+    yield tag
+
+    errors = []
+    for booking in find_by_tag(admin_api, tag):
+        try:
+            admin_api.delete(booking["id"])
+        except Exception as error:  # остальные брони всё равно нужно удалить
+            errors.append(f"{booking['id']}: {error}")
+    if errors:
+        pytest.fail(f"Уборка: не удалены брони с меткой {tag}:\n" + "\n".join(errors))
+
+
+@pytest.fixture
+def new_booking(booking_tag):
+    """Фабрика данных брони с меткой теста: new_booking(), new_booking(slot, guests=2)."""
+
+    def build(slot=None, **changes):
+        return booking_data(booking_tag, slot, **changes)
+
+    return build
+
+
+@pytest.fixture
+def create_booking(api_as, new_booking):
+    """Готовая бронь через API: create_booking(OTHER_USER) возвращает ответ сервера."""
+
+    def create(user):
+        return api_as(user).create(new_booking())
+
+    return create
+
+
+@pytest.fixture
+def saved_bookings(api_as, booking_tag):
+    """Функция: брони этого теста, которые сейчас есть на сервере."""
+    return lambda: find_by_tag(api_as(ADMIN), booking_tag)

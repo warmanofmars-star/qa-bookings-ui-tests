@@ -1,8 +1,11 @@
 # QA Bookings UI Tests
 
 UI tests for QA Bookings, a small training web app for booking rooms.
-The tests open the app in a real browser and check successful login, rejected login, logout
-and what a signed-in user or admin sees.
+The tests open the app in a real browser and check login, logout and creating a booking:
+rooms, prices, dates, guests, form errors and the new row in the table.
+Each test creates its own data and deletes it afterwards.
+
+What is covered and what is missing: [docs/COVERAGE.md](docs/COVERAGE.md).
 
 **Please note:** QA Bookings is a training app, not a real product. Its Docker image is private
 and is not included in this repository. Without the image you can read the code, but you cannot
@@ -12,6 +15,7 @@ run the tests.
 
 - Python 3.14
 - Playwright and pytest
+- requests to prepare and clean up test data through the API
 - Docker Compose for the local test environment
 - ruff, pre-commit and pip-tools for code quality
 - GitHub Actions for code checks (UI tests run locally)

@@ -1,0 +1,50 @@
+"""Маленький клиент API: подготовка, уборка и проверочное чтение.
+
+Контракт API здесь не проверяется, это делает проект qa-bookings-api-tests.
+"""
+
+import requests
+
+TIMEOUT = 10  # секунд на один запрос
+
+
+class BookingsApi:
+    """Клиент от имени одного пользователя, вход выполняется при создании."""
+
+    def __init__(self, base_url, user):
+        self.base_url = base_url
+        self.session = requests.Session()
+        login = self._send(
+            "POST", "/api/auth/login", json={"email": user["email"], "password": user["password"]}
+        )
+        self.session.headers["Authorization"] = f"Bearer {login['accessToken']}"
+
+    def _send(self, method, path, **kwargs):
+        response = self.session.request(method, self.base_url + path, timeout=TIMEOUT, **kwargs)
+        if not response.ok:
+            raise RuntimeError(f"{method} {path} -> {response.status_code}: {response.text}")
+        return response.json() if response.content else None
+
+    def create(self, data):
+        return self._send("POST", "/api/bookings", json=data)
+
+    def last_bookings(self):
+        """Последние 100 созданных броней, которые видит пользователь."""
+        params = {"sort": "-createdAt", "limit": 100}
+        return self._send("GET", "/api/bookings", params=params)["items"]
+
+    def cancel(self, booking_id):
+        self._send("PATCH", f"/api/bookings/{booking_id}/status", json={"status": "cancelled"})
+
+    def delete(self, booking_id):
+        self._send("DELETE", f"/api/bookings/{booking_id}")
+
+    def free_rooms(self, check_in, check_out):
+        """Номера комнат, свободных на эти даты."""
+        params = {"checkIn": check_in, "checkOut": check_out}
+        rooms = self._send("GET", "/api/rooms/availability", params=params)["items"]
+        return [room["number"] for room in rooms]
+
+    def server_today(self):
+        """Дата сервера YYYY-MM-DD: с ней сравнивается заезд (BR-02)."""
+        return self._send("GET", "/api/info")["today"]

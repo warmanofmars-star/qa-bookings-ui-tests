@@ -1,32 +1,12 @@
 """Отказ в создании: ошибка в форме, подсветка полей, исправление."""
 
-import re
-
 import pytest
 from playwright.sync_api import expect
 
+from checks import expect_field_errors, expect_rejected
 from config import USER
 from data.builders import free_slot, shift_date
 from data.rooms import DELUXE, STANDARD, SUITE
-
-HIGHLIGHTED = re.compile(r"\binvalid\b")
-
-
-def expect_field_errors(form, fields):
-    """В ошибке названы и подсвечены ровно эти поля."""
-    expect(form.error).to_contain_text("Request validation failed")
-    for field in fields:
-        expect(form.error).to_contain_text(f"• {field}:")
-        expect(form.fields[field]).to_have_class(HIGHLIGHTED)
-    expect(form.highlighted_fields).to_have_count(len(fields))
-
-
-def expect_rejected(form, data, fields):
-    """Ошибка показана, окно открыто, введённые значения на месте."""
-    expect_field_errors(form, fields)
-    expect(form.window).to_be_visible()
-    for field, value in data.items():
-        expect(form.fields[field]).to_have_value(str(value))
 
 
 def case(test_id, rule, fields, slot=None, **changes):

@@ -1,4 +1,4 @@
-"""Всплывающее уведомление об успехе в углу экрана."""
+"""Всплывающие уведомления в углу экрана: об успехе и об ошибке."""
 
 from playwright.sync_api import Page
 
@@ -8,3 +8,10 @@ class SuccessNotification:
         self.root = page.get_by_test_id("toast-success")
         self.title = self.root.get_by_test_id("toast-title")
         self.text = self.root.get_by_test_id("toast-text")
+
+
+class ErrorNotification:
+    def __init__(self, page: Page):
+        self.root = page.get_by_test_id("toast-error")
+        # HTTP-статус и код ошибки: «404 NOT_FOUND».
+        self.code = self.root.get_by_test_id("toast-code")

@@ -33,8 +33,14 @@ class BookingsApi:
         params = {"sort": "-createdAt", "limit": 100}
         return self._send("GET", "/api/bookings", params=params)["items"]
 
+    def _set_status(self, booking_id, status):
+        return self._send("PATCH", f"/api/bookings/{booking_id}/status", json={"status": status})
+
+    def confirm(self, booking_id):
+        return self._set_status(booking_id, "confirmed")
+
     def cancel(self, booking_id):
-        self._send("PATCH", f"/api/bookings/{booking_id}/status", json={"status": "cancelled"})
+        return self._set_status(booking_id, "cancelled")
 
     def delete(self, booking_id):
         self._send("DELETE", f"/api/bookings/{booking_id}")

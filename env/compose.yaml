@@ -14,6 +14,7 @@ services:
   api:
     image: qa-bookings-advanced:${APP_TAG:-3.0.0}
     pull_policy: never          # образ локальный (docker load), из интернета его не скачать
+    restart: unless-stopped
     init: true                  # чтобы контейнер быстро и чисто останавливался
     ports:
       - "127.0.0.1:${UI_PORT:-8091}:3000"
@@ -36,6 +37,7 @@ services:
 
   mongo:
     image: mongo:7
+    restart: unless-stopped
     ports:
       - "127.0.0.1:${UI_MONGO_PORT:-27028}:27017"
     volumes:

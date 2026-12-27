@@ -15,3 +15,4 @@ class ErrorNotification:
         self.root = page.get_by_test_id("toast-error")
         # HTTP-статус и код ошибки: «404 NOT_FOUND».
         self.code = self.root.get_by_test_id("toast-code")
+        self.text = self.root.get_by_test_id("toast-text")

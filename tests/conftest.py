@@ -113,10 +113,8 @@ def find_by_tag(api, tag):
     return [item for item in api.last_bookings() if tag in item["name"] or tag in item["email"]]
 
 
-@pytest.fixture
-def booking_tag(api_as):
-    """Уникальная метка теста. После теста, даже упавшего, все брони с ней удаляются."""
-    admin_api = api_as(ADMIN)
+def tag_with_cleanup(admin_api):
+    """Для фикстур с меткой: выдать уникальную метку, а в конце удалить все брони с ней."""
     tag = f"ui-{uuid.uuid4().hex[:10]}"
     yield tag
 
@@ -131,6 +129,21 @@ def booking_tag(api_as):
 
 
 @pytest.fixture
+def booking_tag(api_as):
+    """Уникальная метка теста. После теста, даже упавшего, все брони с ней удаляются."""
+    yield from tag_with_cleanup(api_as(ADMIN))
+
+
+@pytest.fixture(scope="module")
+def module_booking_tag(api_as):
+    """Метка общего набора броней модуля. Уборка — после последнего теста модуля.
+
+    Набор создаёт другая фикстура: если она упадёт на середине, уборка всё равно выполнится.
+    """
+    yield from tag_with_cleanup(api_as(ADMIN))
+
+
+@pytest.fixture
 def new_booking(booking_tag):
     """Фабрика данных брони с меткой теста: new_booking(), new_booking(slot, guests=2)."""
 
@@ -140,21 +153,31 @@ def new_booking(booking_tag):
     return build
 
 
-@pytest.fixture
-def create_booking(api_as, new_booking):
-    """Готовая бронь через API: create_booking(OTHER_USER) возвращает ответ сервера.
+@pytest.fixture(scope="session")
+def save_booking(api_as):
+    """Функция: сохранить готовые данные через API и перевести бронь в нужный статус."""
 
-    Статус и данные можно задать: create_booking(USER, "confirmed", free_slot(room=46), guests=4).
-    """
-
-    def create(user, status="pending", slot=None, **changes):
-        booking = api_as(user).create(new_booking(slot, **changes))
+    def save(user, status, data):
+        booking = api_as(user).create(data)
         # Статус меняет администратор: может ли user подтвердить бронь, требования не говорят.
         if status == "confirmed":
             return api_as(ADMIN).confirm(booking["id"])
         if status == "cancelled":
             return api_as(ADMIN).cancel(booking["id"])
         return booking
+
+    return save
+
+
+@pytest.fixture
+def create_booking(save_booking, new_booking):
+    """Готовая бронь через API: create_booking(OTHER_USER) возвращает ответ сервера.
+
+    Статус и данные можно задать: create_booking(USER, "confirmed", free_slot(room=46), guests=4).
+    """
+
+    def create(user, status="pending", slot=None, **changes):
+        return save_booking(user, status, new_booking(slot, **changes))
 
     return create
 

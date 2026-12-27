@@ -3,7 +3,8 @@
 UI tests for QA Bookings, a small training web app for booking rooms.
 The tests open the app in a real browser and check login, logout and work with bookings:
 creating, editing, confirming, cancelling and deleting them, prices, form errors and access rights,
-and the bookings table: search, filters, sorting and pages.
+the bookings table: search, filters, sorting and pages,
+and the rooms section: the list, search for free rooms and booking from a room card.
 The tests create their own data and delete it afterwards.
 
 What is covered and what is missing: [docs/COVERAGE.md](docs/COVERAGE.md).

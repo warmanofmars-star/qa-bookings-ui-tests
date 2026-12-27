@@ -13,24 +13,24 @@ All file names below are in `tests/`.
 
 | Rule | Status | Covered by | Missing |
 |---|---|---|---|
-| BR-01 Room exists | ✅ | `test_booking_price.py`: the list has exactly rooms 1–50. The form cannot send any other room; wrong values are checked in the API project. `test_booking_table.py`: rooms 0 and 51 in the filter | — |
-| BR-02 Valid dates | ✅ | `test_booking_create.py`: 1 and 30 nights, check-in today. `test_booking_errors.py`: 0 and 31 nights, check-out before check-in, check-in yesterday, empty dates. `test_booking_edit.py`: 0 and 31 nights, check-in yesterday when editing | — |
-| BR-03 Number of guests | ✅ | `test_booking_create.py`: maximum for each category. `test_booking_errors.py`: maximum + 1, zero, empty. `test_booking_edit.py`: 4 guests moved from a suite to a standard room | — |
-| BR-04 No overlap | ✅ | `test_booking_overlap.py`: dates taken by another user, check-in on the check-out day, place of a cancelled booking. `test_booking_edit.py`: move to dates taken by another user; new dates may overlap the old dates of the same booking. `test_booking_actions.py`: place of a deleted booking. All overlap combinations are in the API project. Simultaneous requests can take the same room ([#34](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/34)): checked in the API project, no UI test | — |
-| BR-05 Price | ✅ | `test_booking_price.py`: price in the form and in the table for rooms 1, 30, 31, 45, 46, 50 with 1 and 30 nights; new price after a change of room or dates; no price when nights cannot be counted. `test_booking_create.py`: status `pending`. `test_booking_edit.py`: new price in the form, in the table and on the server after a change of room and dates. Ignored client values are in the API project | — |
+| BR-01 Room exists | ✅ | `test_booking_price.py`: the list has exactly rooms 1–50. The form cannot send any other room; wrong values are checked in the API project. `test_booking_table.py`: rooms 0 and 51 in the filter. `test_rooms.py`: the “Номера” section shows exactly rooms 1–50 | — |
+| BR-02 Valid dates | ✅ | `test_booking_create.py`: 1 and 30 nights, check-in today. `test_booking_errors.py`: 0 and 31 nights, check-out before check-in, check-in yesterday, empty dates. `test_booking_edit.py`: 0 and 31 nights, check-in yesterday when editing. `test_rooms.py`: search for 1 and 30 nights; no dates, 0 and 31 nights, check-out before check-in and check-in yesterday are rejected | — |
+| BR-03 Number of guests | ✅ | `test_booking_create.py`: maximum for each category. `test_booking_errors.py`: maximum + 1, zero, empty. `test_booking_edit.py`: 4 guests moved from a suite to a standard room. `test_rooms.py`: search for 1–4 guests | — |
+| BR-04 No overlap | ✅ | `test_booking_overlap.py`: dates taken by another user, check-in on the check-out day, place of a cancelled booking. `test_booking_edit.py`: move to dates taken by another user; new dates may overlap the old dates of the same booking. `test_booking_actions.py`: place of a deleted booking. `test_rooms.py`: a room with a `pending` or `confirmed` booking, also of another user, is not shown as free; a cancelled booking does not hide it; two partial overlaps and both touching dates; all suites booked; a room taken after the search. All overlap combinations are in the API project. Simultaneous requests can take the same room ([#34](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/34)): checked in the API project, no UI test | — |
+| BR-05 Price | ✅ | `test_booking_price.py`: price in the form and in the table for rooms 1, 30, 31, 45, 46, 50 with 1 and 30 nights; new price after a change of room or dates; no price when nights cannot be counted. `test_booking_create.py`: status `pending`. `test_booking_edit.py`: new price in the form, in the table and on the server after a change of room and dates. `test_rooms.py`: price for the whole stay on all 50 cards for 1 and 30 nights; the same price in the form opened from a card. Ignored client values are in the API project | — |
 | BR-06 Status changes | ✅ | `test_booking_actions.py`: buttons for each status; all three allowed changes; declined cancellation. `test_booking_edit.py`: a confirmed booking stays confirmed after editing. `test_booking_stale.py`: a cancelled booking cannot be confirmed. `test_booking_table.py`: a cancelled booking leaves the `pending` filter. All forbidden changes are in the API project. Two simultaneous requests can both change the status ([#36](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/36)): checked in the API project, no UI test | — |
 | BR-07 Cancelled booking is frozen | ✅ | `test_booking_actions.py`: no edit, confirm or cancel buttons for a cancelled booking. `test_booking_stale.py`: a form opened before the cancellation is not saved | — |
-| BR-08 Access to data | ✅ | `test_booking_access.py`: a user does not see a booking of another user; admin sees both, and edits, confirms and cancels a user's booking without changing its owner. `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. `test_booking_table.py`: search and the counter include a booking of another user only for admin. Access by id is in the API project | — |
+| BR-08 Access to data | ✅ | `test_booking_access.py`: a user does not see a booking of another user; admin sees both, and edits, confirms and cancels a user's booking without changing its owner. `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. `test_booking_table.py`: search and the counter include a booking of another user only for admin. `test_rooms.py`: a room booked by another user is not free, although the user does not see the booking. Access by id is in the API project | — |
 | BR-09 Delete | ✅ | `test_booking_actions.py`: the button is only for admin; the window names the booking id; declined and accepted deletion; the dates are free again. `test_booking_stale.py`: actions on a deleted booking. Statistics and reports after deletion are in the API project | — |
 | BR-10 Statistics | ❌ | Numbers are in the API project | Statistics screen |
-| BR-11 Errors | ⚠️ | `test_booking_errors.py`: the form names and highlights the wrong fields, keeps the input, creates nothing, and the error goes away after the fix. `test_booking_edit.py`: the same when editing, and the booking is not changed. `test_booking_stale.py`: errors 409 and 404 for a booking that was cancelled or deleted. `test_booking_table.py`: wrong room in the filter. `test_login.py`: login errors. Response format is in the API project | Errors on other screens |
+| BR-11 Errors | ⚠️ | `test_booking_errors.py`: the form names and highlights the wrong fields, keeps the input, creates nothing, and the error goes away after the fix. `test_booking_edit.py`: the same when editing, and the booking is not changed. `test_booking_stale.py`: errors 409 and 404 for a booking that was cancelled or deleted. `test_booking_table.py`: wrong room in the filter. `test_rooms.py`: wrong dates in the room search; a room taken after the search. `test_login.py`: login errors. Response format is in the API project | Errors on the registration, statistics and reports screens |
 
 ## Other sections of the requirements
 
 | Section | Status | Covered by | Missing |
 |---|---|---|---|
-| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`, `test_booking_access.py`: user and admin. `test_booking_actions.py`: buttons for each role | What an anonymous visitor can see |
-| §3 Rooms | ✅ | `test_booking_price.py`: category, capacity and price of all 50 rooms in the form | — |
+| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`, `test_booking_access.py`: user and admin. `test_booking_actions.py`: buttons for each role | What an anonymous visitor can see (question 29) |
+| §3 Rooms | ✅ | `test_booking_price.py`: category, capacity and price of all 50 rooms in the form. `test_rooms.py`: the same on the room cards; search by guests, by category and by both | — |
 | §4 Booking fields | ✅ | `test_booking_create.py`: name of 2 and 100 characters, empty, short and 500-character notes, no 501st character. `test_booking_errors.py`: name of 0, 1 and 101 characters or only spaces; empty and wrong e-mail. `test_booking_edit.py`: each field changed alone and all together, notes cleared, wrong name and e-mail | — |
 | §5 Business rules | — | See the table above | — |
 | §6 Search, filters, sorting, pages | ✅ | `test_booking_table.py`: search by part of a name, in another case, in Cyrillic, with `&`, `+`, `%`, `#`; nothing found; each filter and all filters together; reset; default order and sorting by four columns in both directions, also with a filter; pages of 5, 10, 20 and 50; return to the first page; refresh; a late response. The full search matrix is in the API project | — |
@@ -43,11 +43,11 @@ All file names below are in `tests/`.
 |---|---|---|---|
 | Login | ✅ | `test_login.py`, `test_smoke.py` | — |
 | Registration | ❌ | — | Everything |
-| Header | ⚠️ | `test_session.py`, `test_login.py`: name, role, logout | Navigation between sections |
+| Header | ✅ | `test_session.py`, `test_login.py`: name, role, logout. `test_rooms.py`: the menu opens each of the four sections | — |
 | Bookings table | ⚠️ | `test_booking_create.py`, `test_booking_edit.py`: every value of a new and of a changed row except creation time. `test_booking_actions.py`: buttons in the row. `test_booking_table.py`: search, filters, sorting, pages, refresh, HTML in a guest name | Creation time in the row (question 21) |
 | New booking window | ✅ | `test_booking_create.py`, `test_booking_errors.py`, `test_booking_overlap.py`, `test_booking_price.py`. `test_booking_window.py`: Cancel, cross and Escape; a clean form when opened again; double click creates one booking. `test_booking_edit.py`: its own initial values after editing | — |
 | Edit booking window | ✅ | `test_booking_edit.py`: booking data in the form, saving, rejection, Cancel, cross and Escape. `test_booking_stale.py`: saving after the booking was cancelled or deleted | — |
-| Rooms | ❌ | — | Search for free rooms, booking from a room card |
+| Rooms | ⚠️ | `test_rooms.py`: list of all rooms, search, filters, nothing found, errors, return to the full list, booking from a card with and without a search, closed form | A late response replaces a newer result (question 23) |
 | Statistics | ❌ | — | Everything |
 | Reports | ❌ | — | Everything |
 
@@ -63,8 +63,9 @@ does now, not a requirement. If the answer is different, the test must be change
    `test_occupied_dates_are_rejected` and `test_booking_cannot_be_moved_to_occupied_dates`
    (“Room N is already booked”), `test_login_is_rejected`, the rejection tests in `test_booking_edit.py`
    (“Request validation failed”), `test_cancelled_booking_cannot_be_saved`
-   (“A cancelled booking cannot be modified”), `test_deleted_booking_cannot_be_saved` (“Booking … not found”)
-   and `test_wrong_room_in_filter_shows_error` (“roomNumber must be an integer between 1 and 50”).
+   (“A cancelled booking cannot be modified”), `test_deleted_booking_cannot_be_saved` (“Booking … not found”),
+   `test_wrong_room_in_filter_shows_error` (“roomNumber must be an integer between 1 and 50”)
+   and `test_room_taken_after_search_cannot_be_booked` (“Room N is already booked”).
    If the messages are translated, these tests will fail.
 2. **Price for dates that will be rejected.** The form hides the price when nights cannot be counted
    (empty dates, 0 nights, check-out before check-in). But it shows a price for 31 nights
@@ -79,8 +80,8 @@ does now, not a requirement. If the answer is different, the test must be change
    No test checks the mixed example above.
 4. **Taken dates: which field is wrong?** The app highlights only check-in. `openapi.yaml` has one example
    with `checkIn` and one without any field.
-   No test relies on this: `test_occupied_dates_are_rejected` and
-   `test_booking_cannot_be_moved_to_occupied_dates` do not check the field.
+   No test relies on this: `test_occupied_dates_are_rejected`, `test_booking_cannot_be_moved_to_occupied_dates`
+   and `test_room_taken_after_search_cannot_be_booked` do not check the field.
 5. **Values in a new form.** The app fills in the name and e-mail of the current user, room 1, 1 guest and
    a stay of 2 nights that starts in a week. Is this the right set of values?
    *Assumption:* `test_closed_window_forgets_input` expects a reopened form to have the same values
@@ -163,7 +164,9 @@ does now, not a requirement. If the answer is different, the test must be change
     “Сбросить” does not change the page size. Should it go back to 10? No test checks this.
 17. **The only row on the last page is deleted.** With 6 bookings and 5 per page, delete the booking on page 2.
     The table says “Бронирований не найдено”, “Показано 6–5 из 5” and “2 / 1”, although 5 bookings are left.
-    “Назад” can be clicked. This looks like a defect. Should the previous page be opened? No test checks this.
+    “Назад” can be clicked. This looks like a defect: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/6.
+    Should the previous page be opened? No test checks this yet: the test will be added together with
+    the register of known defects.
 18. **The table after a wrong filter.** For room 0 or 51 an error appears, and the table says “Не удалось загрузить
     список”. But the counter and the page number stay from the previous list (“Показано 6–10 из 12”, “2 / 3”), and
     “Вперёд” can still be clicked: it only repeats the error. Should they be cleared?
@@ -179,3 +182,43 @@ does now, not a requirement. If the answer is different, the test must be change
 22. **Delay in the search and room filters.** The request is sent about 0.3 seconds after typing. If the user clicks
     “Вперёд” during this time, page 2 opens and then the table goes back to page 1. Is this acceptable?
     No test checks this: the tests wait until the request of the filter is sent.
+23. **A late response in the room search.** If the response to an old search comes after the response to a new one,
+    the old result replaces the new one: the fields say `deluxe`, but the cards are suites. The same happens if
+    “Все номера” is clicked, or the section is opened again, before the search is answered. In the same way a slow
+    full list replaces the result of a quick search. The bookings table ignores late responses (question 16).
+    This looks like a defect. No test checks this.
+24. **How the room search works.** `openapi.yaml` describes the request, not the screen.
+    *Assumption:* the tests in `test_rooms.py` expect the following, as set in the test task or as the app does now:
+    - the menu has four sections, only one is shown, and its item is highlighted (`test_menu_opens_section`);
+    - without dates all rooms are listed with the price per night, also after “Все номера”
+      (`test_all_rooms_are_listed`, `test_all_rooms_are_shown_again_after_search`);
+    - the summary shows the number of rooms, the dates and the nights, and the cards show the price for the whole stay
+      (`test_search_shows_price_for_whole_stay` and all tests that check the result of a search);
+    - the text “Нет свободных номеров по заданным условиям” for an empty result
+      (`test_no_rooms_for_impossible_filters`, `test_no_rooms_when_whole_category_is_booked`);
+    - an error appears as a notification with the code and the field names (`test_search_without_dates_is_rejected`,
+      `test_search_for_wrong_period_is_rejected`, `test_search_from_yesterday_is_rejected`);
+    - the form opened from a card has its room, and after a search also the dates and the guests
+      (`test_form_without_search_has_room_from_card`, `test_booking_from_card_after_search`);
+    - after a booking is created the “Бронирования” section opens (`test_booking_from_card_after_search`,
+      `test_room_booked_from_card_is_not_free_anymore`); after the form is closed “Номера” stays open
+      (`test_closed_form_creates_nothing`).
+25. **The screen after a search error.** The cards and the summary of the previous search stay, next to the new wrong
+    dates in the fields. The fields are not highlighted, unlike in the booking form. Should the old result be cleared?
+    The tests of search errors check only the notification.
+26. **“Все номера” and return to the section.** Both show the full list, but the dates, guests and category stay
+    in the fields, so the filled fields do not match the list. Should the fields be cleared, or the search repeated?
+    `test_all_rooms_are_shown_again_after_search` checks only the list.
+27. **What the form takes from the search.** “Забронировать” uses the current values of the fields, not of the search
+    whose result is shown. Example: search for 2 nights, change the dates to 5 nights without a new search. The card says
+    $280, the form opens with the new dates and $700. In the full list the form can also get 4 guests for a standard
+    room. Which values are right? `test_booking_from_card_after_search` does not change the fields after the search.
+    Without dates the form keeps its usual values (question 5): `test_form_without_search_has_room_from_card`
+    checks only the room.
+28. **Cards after a booking.** The cards are not refreshed after a rejection because the room is taken: the room is still
+    shown as free. After a successful booking the user is in another section, and a return shows the full list.
+    Should the cards be refreshed? `test_room_booked_from_card_is_not_free_anymore` starts a new search,
+    `test_room_taken_after_search_cannot_be_booked` does not check the cards.
+    A double click on “Забронировать” opens one form with the right values; no test checks this.
+29. **Rooms without login.** §2 lets an anonymous visitor see rooms and their availability, and the API allows it.
+    The app shows only the login screen, without the menu. Should the section be open to everyone? No test checks this.

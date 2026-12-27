@@ -28,21 +28,30 @@ def free_slot(nights=2, room=None):
 
     nights=0, 31 или меньше нуля дают неверный период для проверки отказа.
     """
-    assert nights < WINDOW_DAYS, f"{nights} ночей не помещаются в окно {WINDOW_DAYS} дня"
     if room is None:
         room = next(_next_room)
-    category_of(room)  # несуществующий номер — ошибка теста
+    [slot] = free_slots([room], nights)
+    return slot
 
-    window = _used_windows[room]
-    assert window < MAX_WINDOWS, f"У номера {room} закончились свободные окна"
-    _used_windows[room] += 1
+
+def free_slots(rooms, nights=2):
+    """Несколько номеров, свободных на одни и те же даты: по одному слоту на номер.
+
+    Берётся первое окно, которое не выдано ни одному из номеров. Более ранние окна,
+    свободные только у части номеров, пропадают: выдавать их позже нельзя.
+    """
+    assert nights < WINDOW_DAYS, f"{nights} ночей не помещаются в окно {WINDOW_DAYS} дня"
+    for room in rooms:
+        category_of(room)  # несуществующий номер — ошибка теста
+
+    window = max(_used_windows[room] for room in rooms)
+    assert window < MAX_WINDOWS, f"У номеров {list(rooms)} закончились общие свободные окна"
+    for room in rooms:
+        _used_windows[room] = window + 1
 
     check_in = (BASE_DATE + timedelta(days=window * WINDOW_DAYS)).isoformat()
-    return {
-        "roomNumber": room,
-        "checkIn": check_in,
-        "checkOut": shift_date(check_in, nights),
-    }
+    check_out = shift_date(check_in, nights)
+    return [{"roomNumber": room, "checkIn": check_in, "checkOut": check_out} for room in rooms]
 
 
 def shift_date(iso_date, days):

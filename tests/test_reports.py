@@ -1,0 +1,133 @@
+"""Раздел «Отчёты»: заказ, ожидание, скачивание и содержимое CSV.
+
+Удалить отчёт нельзя, он остаётся в базе стенда. Поэтому один отчёт проверяет сразу
+всё, что по нему видно.
+"""
+
+import pytest
+from playwright.sync_api import expect
+
+from config import ADMIN, OTHER_USER, USER
+from data.builders import free_slot
+from data.report_csv import HEADER, expected_csv_row, read_report
+from pages.header import Header
+from pages.reports_page import ReportsPage
+
+pytestmark = pytest.mark.br("§7")
+
+# §7 обещает готовый отчёт «через несколько секунд», обычного ожидания может не хватить.
+REPORT_READY_TIMEOUT = 15_000  # мс
+
+
+@pytest.fixture
+def open_reports(open_bookings):
+    """Функция: открыть «Отчёты» от имени USER или ADMIN."""
+
+    def open_as(user):
+        page = open_bookings(user).page
+        Header(page).open_section("Отчёты")
+        return ReportsPage(page)
+
+    return open_as
+
+
+def expect_ready(report):
+    expect(report.status).to_have_text("ready", timeout=REPORT_READY_TIMEOUT)
+    expect(report.download_button).to_be_visible()
+
+
+def download_rows(report):
+    """Скачать отчёт и вернуть строки. Их столько же, сколько показано на экране."""
+    download = report.download()
+    assert report.id in download.suggested_filename
+    header, rows = read_report(download.path())
+    assert header == HEADER
+    expect(report.rows_count).to_have_text(str(len(rows)))
+    return rows
+
+
+def ids(rows):
+    return [row["id"] for row in rows]
+
+
+@pytest.mark.br("BR-05", "BR-08", "BR-09")
+def test_user_downloads_report(
+    open_reports, new_booking, save_booking, create_booking, api_as, booking_tag
+):
+    bookings = [
+        (new_booking(name=f"Levi, Anna {booking_tag}", guests=2), "pending"),
+        (new_booking(free_slot(3, room=38), name=f'Anna "Ann" {booking_tag}'), "confirmed"),
+        (new_booking(free_slot(5, room=49), name=f"Анна Ковалёва {booking_tag}"), "cancelled"),
+    ]
+    expected = [
+        expected_csv_row(save_booking(USER, status, data)["id"], data, status)
+        for data, status in bookings
+    ]
+    foreign = create_booking(OTHER_USER)
+    deleted = create_booking(USER)
+    api_as(ADMIN).delete(deleted["id"])
+    reports = open_reports(USER)
+
+    report = reports.create()
+
+    expect(report.status).to_have_text("processing")
+    expect(report.download_button).to_have_count(0)
+    expect_ready(report)
+    rows = download_rows(report)
+    for row in expected:
+        assert [found for found in rows if found["id"] == row["id"]] == [row]
+    assert foreign["id"] not in ids(rows)
+    assert deleted["id"] not in ids(rows)
+
+
+@pytest.mark.parametrize("status", ["pending", "confirmed", "cancelled"])
+def test_report_with_status_filter(open_reports, create_booking, status):
+    bookings = [create_booking(USER, each) for each in ("pending", "confirmed", "cancelled")]
+    [expected] = [booking for booking in bookings if booking["status"] == status]
+    reports = open_reports(USER)
+
+    report = reports.create(status)
+
+    expect(report.filter).to_have_text(status)
+    expect_ready(report)
+    rows = download_rows(report)
+    assert {row["status"] for row in rows} == {status}
+    assert ids(rows).count(expected["id"]) == 1
+
+
+@pytest.mark.br("BR-08", "§2")
+def test_admin_report_is_prepared_while_other_section_is_open(open_reports, create_booking):
+    bookings = [create_booking(USER), create_booking(OTHER_USER)]
+    reports = open_reports(ADMIN)
+    header = Header(reports.page)
+
+    report = reports.create()
+    expect(report.status).to_have_text("processing")
+    header.open_section("Бронирования")
+    expect(report.root).to_be_hidden()
+    header.open_section("Отчёты")
+
+    expect_ready(report)
+    rows = download_rows(report)
+    for booking in bookings:
+        assert ids(rows).count(booking["id"]) == 1
+
+
+def test_failed_report_cannot_be_downloaded(open_reports):
+    reports = open_reports(USER)
+
+    def answer_failed(route):
+        response = route.fetch()
+        body = {**response.json(), "status": "failed", "rows": 0}
+        # По openapi.yaml эти поля есть только у готового отчёта.
+        body.pop("readyAt", None)
+        body.pop("downloadUrl", None)
+        route.fulfill(response=response, json=body)
+
+    # Только GET /api/reports/{id}: сам заказ отчёта настоящий.
+    reports.page.route("**/api/reports/*", answer_failed)
+
+    report = reports.create()
+
+    expect(report.status).to_have_text("failed")
+    expect(report.download_button).to_have_count(0)

@@ -8,6 +8,7 @@ the rooms section: the list, search for free rooms and booking from a room card,
 the statistics, CSV reports, and a change of user in the same tab.
 Tests for known defects are marked as `xfailed` and linked to [issues](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues) by a small register.
 The tests create their own bookings and delete them afterwards. Reports cannot be deleted, so they stay in the database.
+A parallel run also registers its own test users once and uses them again in the next runs.
 
 What is covered and what is missing: [docs/COVERAGE.md](docs/COVERAGE.md).
 
@@ -19,6 +20,7 @@ run the tests.
 
 - Python 3.14
 - Playwright and pytest
+- pytest-xdist to run the tests in parallel
 - requests to prepare and clean up test data through the API
 - PyYAML to read the register of known defects
 - Docker Compose for the local test environment

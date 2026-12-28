@@ -8,7 +8,8 @@ push работает из обычного PowerShell, Git Bash, macOS Terminal
 Порядок работы:
 1. Найти Python в .venv проекта.
 2. Проверить, что UI-стенд отвечает на /ready. Нет — понятное сообщение и отказ.
-3. Запустить python -m pytest -q на адресе стенда по умолчанию.
+3. Запустить тесты на адресе стенда по умолчанию: сначала параллельно, затем отдельно тесты
+   с маркером serial. Второй запуск выполняется, даже если упал первый.
 """
 
 import os
@@ -19,6 +20,12 @@ import urllib.request
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROCESSES = 6  # замеры — docs/development.md, «Параллельный запуск»
+# Название запуска и параметры pytest. Своя папка у второго: иначе он удалил бы trace первого.
+RUNS = [
+    ("параллельные тесты", ["-n", str(PROCESSES)]),
+    ("тесты serial", ["-m", "serial", "--output", "test-results/serial"]),
+]
 
 
 def load_base_url():
@@ -92,12 +99,17 @@ def main():
             ]
         )
 
-    print(f"Стенд {base_url} доступен. Запуск тестов: {python} -m pytest -q", flush=True)
-    result = subprocess.run([str(python), "-m", "pytest", "-q"], cwd=PROJECT_DIR, check=False)
-    if result.returncode != 0:
+    print(f"Стенд {base_url} доступен. Python: {python}", flush=True)
+    failed = []
+    for name, options in RUNS:
+        print(f"\nЗапуск: {name} — python -m pytest -q {' '.join(options)}", flush=True)
+        command = [str(python), "-m", "pytest", "-q", *options]
+        if subprocess.run(command, cwd=PROJECT_DIR, check=False).returncode != 0:
+            failed.append(name)
+    if failed:
         return fail(
             [
-                "Тесты не прошли — исправьте падения и повторите git push.",
+                f"Не прошли: {', '.join(failed)}. Исправьте падения и повторите git push.",
                 "Если в ошибке сказано, что не найден браузер, установите его (в .venv проекта):",
                 "  python -m playwright install chromium",
                 "Осознанно запушить с красными тестами: git push --no-verify",

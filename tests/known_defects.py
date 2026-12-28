@@ -7,6 +7,9 @@
 
 Ошибки подготовки и уборки реестр не меняет. На других сборках запись не действует.
 Выключить реестр: --no-known-defects. Подробнее — docs/development.md.
+
+При параллельном запуске (pytest-xdist) исходы меняет процесс, в котором шёл тест. Результат
+он кладёт в отчёт о тесте, а считает и печатает сводку главный процесс: она одна на прогон.
 """
 
 import re
@@ -119,11 +122,11 @@ def fetch_build_version():
         response.raise_for_status()
         return response.json()["version"]
     except (requests.RequestException, KeyError) as error:
-        pytest.exit(
+        # Не pytest.exit: главный процесс xdist не показал бы его текст.
+        raise pytest.UsageError(
             f"known defects: cannot get the build version from {url} ({type(error).__name__}); "
-            "start the app or run with --no-known-defects",
-            returncode=pytest.ExitCode.USAGE_ERROR,
-        )
+            "start the app or run with --no-known-defects"
+        ) from None
 
 
 def node_ids(item):
@@ -162,18 +165,26 @@ class KnownDefectsPlugin:
         self.version = None  # запрашивается, только если в запуске есть тесты из реестра
         self.counts = {defect: Counter() for defect in self.defects}
         self.attention = []  # тесты, с которыми нужно что-то сделать
+        self.collected = set()  # все node id до отбора тестов
 
     def defects_of(self, item):
         ids = node_ids(item)
         return [defect for defect in self.defects if ids.intersection(defect.tests)]
 
+    # tryfirst: раньше, чем при -n уберут тесты с маркером serial. Они есть, просто не сейчас.
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_collection_modifyitems(self, items):
+        self.collected = set().union(*(node_ids(item) for item in items))
+
     def pytest_collection_finish(self, session):
         if session.testsfailed or not is_full_run(self.config):
             return
-        collected = set().union(*(node_ids(item) for item in session.items))
+        # Тесты собирает каждый процесс xdist, а предупреждает только первый.
+        if getattr(self.config, "workerinput", {"workerid": "gw0"})["workerid"] != "gw0":
+            return
         for defect in self.defects:
             for test in defect.tests:
-                if test not in collected:
+                if test not in self.collected:
                     warnings.warn(
                         KnownDefectsWarning(
                             f"{REGISTRY_FILE.name}: {test} (#{defect.issue}) is not among "
@@ -186,6 +197,14 @@ class KnownDefectsPlugin:
     def pytest_runtestloop(self, session):
         if not session.config.option.collectonly and any(map(self.defects_of, session.items)):
             self.version = fetch_build_version()
+            if hasattr(self.config, "workeroutput"):
+                self.config.workeroutput["known_defects_version"] = self.version
+
+    @pytest.hookimpl(optionalhook=True)
+    def pytest_testnodedown(self, node):
+        """Главный процесс xdist сам тесты не запускает: версию для сводки сообщают остальные."""
+        output = getattr(node, "workeroutput", {})
+        self.version = output.get("known_defects_version", self.version)
 
     # trylast: отчёт меняется раньше, чем его прочитают остальные плагины.
     @pytest.hookimpl(wrapper=True, trylast=True)
@@ -208,7 +227,7 @@ class KnownDefectsPlugin:
             )
             report.outcome = "failed"
             report.longrepr = message
-            self.count(defects, "fixed", report, message)
+            self.note(defects, "fixed", report, message)
             return
 
         # Только текст исключения: вид трассировки зависит от настроек запуска.
@@ -219,7 +238,7 @@ class KnownDefectsPlugin:
             report.wasxfail = "; ".join(
                 f"known defect #{d.issue}: {d.title} ({d.url})" for d in known
             )
-            self.count(known, "xfailed", report)
+            self.note(known, "xfailed", report)
             return
 
         message = "\n".join(
@@ -228,13 +247,26 @@ class KnownDefectsPlugin:
             for d in defects
         )
         report.sections.append(("Known defects", message))
-        self.count(defects, "different", report, message)
+        self.note(defects, "different", report, message)
 
-    def count(self, defects, result, report, message=None):
-        for defect in defects:
-            self.counts[defect][result] += 1
-        if message:
-            self.attention.append(f"{report.nodeid}: {message.splitlines()[0]}")
+    def note(self, defects, result, report, message=""):
+        """Записать результат в отчёт. Только простые типы: xdist пересылает отчёт."""
+        report.known_defects = {
+            "issues": [defect.issue for defect in defects],
+            "result": result,
+            "attention": f"{report.nodeid}: {message.splitlines()[0]}" if message else "",
+        }
+
+    def pytest_runtest_logreport(self, report):
+        """Посчитать результат. Главный процесс xdist получает здесь отчёты всех остальных."""
+        noted = getattr(report, "known_defects", None)
+        if not noted:
+            return
+        for defect in self.defects:
+            if defect.issue in noted["issues"]:
+                self.counts[defect][noted["result"]] += 1
+        if noted["attention"]:
+            self.attention.append(noted["attention"])
 
     def pytest_terminal_summary(self, terminalreporter):
         if self.version is None:

@@ -8,6 +8,16 @@ import requests
 TIMEOUT = 10  # секунд на один запрос
 
 
+def register_if_missing(base_url, user):
+    """Зарегистрировать пользователя, если войти под ним нельзя."""
+    login = {"email": user["email"], "password": user["password"]}
+    response = requests.post(f"{base_url}/api/auth/login", json=login, timeout=TIMEOUT)
+    if response.status_code == 401:
+        response = requests.post(f"{base_url}/api/auth/register", json=user, timeout=TIMEOUT)
+    if not response.ok:
+        raise RuntimeError(f"{user['email']} -> {response.status_code}: {response.text}")
+
+
 class BookingsApi:
     """Клиент от имени одного пользователя, вход выполняется при создании."""
 

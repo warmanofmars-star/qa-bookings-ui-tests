@@ -1,23 +1,40 @@
+import re
+import shutil
 import uuid
 
 import pytest
 from playwright.sync_api import Page
 
-from api.bookings_api import BookingsApi
-from config import ADMIN, BASE_URL, USER
+from api.bookings_api import BookingsApi, register_if_missing
+from config import ADMIN, BASE_URL, OTHER_USER, USER, WORKER
 from data.builders import booking_data
 from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
 
-# Реестр известных дефектов: tests/known_defects.yaml.
-pytest_plugins = ["known_defects"]
+# Реестр известных дефектов (tests/known_defects.yaml) и параллельный запуск.
+pytest_plugins = ["known_defects", "parallel_run"]
 
 
 @pytest.fixture(scope="session")
 def base_url():
     """pytest-playwright берёт отсюда адрес: page.goto("/") открывает приложение."""
     return BASE_URL
+
+
+@pytest.fixture(scope="session", autouse=True)
+def process_users():
+    """При параллельном запуске у процесса свои пользователи, они остаются и на будущее."""
+    if WORKER:
+        for user in (USER, OTHER_USER):
+            register_if_missing(BASE_URL, user)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def delete_output_dir(pytestconfig):
+    """Замена фикстуры pytest-playwright: с -n папку очищает главный процесс (parallel_run.py)."""
+    if not WORKER:
+        shutil.rmtree(pytestconfig.getoption("--output"), ignore_errors=True)
 
 
 @pytest.fixture
@@ -88,13 +105,20 @@ def open_bookings(request, booking_tag, new_context):
     """Функция: открыть «Бронирования» от имени USER или ADMIN.
 
     Нужна, когда бронь должна появиться раньше страницы или в тесте две роли.
+    ADMIN видит брони всех процессов, и своя может уйти с первой страницы. Поэтому строки
+    в его таблице ищите только с поиском по метке: open_bookings(ADMIN, search=booking_tag).
     booking_tag стоит перед new_context, чтобы уборка шла после закрытия страниц.
     """
     states = {USER["email"]: "user_state", ADMIN["email"]: "admin_state"}
 
-    def open_as(user):
+    def open_as(user, search=None):
         state = request.getfixturevalue(states[user["email"]])
-        return BookingsPage(open_app(new_context, state))
+        bookings_page = BookingsPage(open_app(new_context, state))
+        if search:
+            # Ждём ответ, а не только запрос: иначе он придёт во время следующего действия теста.
+            with bookings_page.page.expect_response(re.compile(r"/api/bookings\?(.*&)?name=")):
+                bookings_page.filter_by({"name": search})
+        return bookings_page
 
     return open_as
 

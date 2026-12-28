@@ -11,10 +11,10 @@ from pages.notification import SuccessNotification
 @pytest.mark.br("BR-06", "BR-07", "BR-09", "§2")
 @pytest.mark.parametrize("status", ["pending", "confirmed", "cancelled"])
 @pytest.mark.parametrize("user", [USER, ADMIN], ids=["user", "admin"])
-def test_row_offers_only_allowed_actions(open_bookings, create_booking, user, status):
+def test_row_offers_only_allowed_actions(open_bookings, create_booking, booking_tag, user, status):
     booking = create_booking(user, status)
 
-    row = open_bookings(user).row_of(booking["id"])
+    row = open_bookings(user, search=booking_tag).row_of(booking["id"])
 
     expect_status_and_actions(row, status, is_admin=user is ADMIN)
 
@@ -56,9 +56,11 @@ def test_declined_cancellation_changes_nothing(open_bookings, create_booking, sa
 
 
 @pytest.mark.br("BR-09")
-def test_declined_deletion_keeps_booking(open_bookings, create_booking, saved_bookings):
+def test_declined_deletion_keeps_booking(
+    open_bookings, create_booking, saved_bookings, booking_tag
+):
     booking = create_booking(ADMIN)
-    row = open_bookings(ADMIN).row_of(booking["id"])
+    row = open_bookings(ADMIN, search=booking_tag).row_of(booking["id"])
     confirmation = row.delete()
     expect(confirmation.text).to_contain_text(booking["id"])
 
@@ -70,10 +72,10 @@ def test_declined_deletion_keeps_booking(open_bookings, create_booking, saved_bo
 
 
 @pytest.mark.br("BR-09")
-def test_admin_deletes_booking(open_bookings, create_booking, saved_bookings):
+def test_admin_deletes_booking(open_bookings, create_booking, saved_bookings, booking_tag):
     kept = create_booking(ADMIN)
     booking = create_booking(ADMIN)
-    bookings_page = open_bookings(ADMIN)
+    bookings_page = open_bookings(ADMIN, search=booking_tag)
     row = bookings_page.row_of(booking["id"])
     confirmation = row.delete()
     expect(confirmation.text).to_contain_text(booking["id"])
@@ -89,10 +91,10 @@ def test_admin_deletes_booking(open_bookings, create_booking, saved_bookings):
 
 @pytest.mark.br("BR-04", "BR-09")
 def test_deleted_booking_frees_the_dates(
-    open_bookings, create_booking, new_booking, saved_bookings
+    open_bookings, create_booking, new_booking, saved_bookings, booking_tag
 ):
     booking = create_booking(ADMIN)
-    bookings_page = open_bookings(ADMIN)
+    bookings_page = open_bookings(ADMIN, search=booking_tag)
     row = bookings_page.row_of(booking["id"])
     row.delete().accept()
     expect(row.root).to_have_count(0)

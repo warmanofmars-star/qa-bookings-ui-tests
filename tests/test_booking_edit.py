@@ -5,8 +5,8 @@ from playwright.sync_api import expect
 
 from checks import expect_rejected, expect_row, money
 from config import OTHER_USER, USER
-from data.builders import free_slot, nights_between, shift_date
-from data.rooms import ALL_ROOMS, STANDARD, SUITE, expected_price
+from data.builders import free_slot, nights_between, own_rooms, shift_date
+from data.rooms import ALL_ROOMS, DELUXE, STANDARD, SUITE, expected_price
 from pages.booking_form import BookingForm
 from pages.notification import SuccessNotification
 
@@ -61,7 +61,7 @@ def test_edit_form_shows_booking(open_bookings, create_booking):
 def test_changed_fields_are_saved(
     open_bookings, create_booking, saved_bookings, booking_tag, api_as, fields
 ):
-    slot = free_slot(nights=4, room=31)
+    slot = free_slot(nights=4, category=DELUXE)
     booking = create_booking(USER, slot=slot, guests=2, notes="Поздний заезд")
     new_values = {
         "name": f"Новое имя {booking_tag}",
@@ -177,7 +177,7 @@ def test_check_in_cannot_be_moved_to_yesterday(
     api = api_as(USER)
     today = api.server_today()
     tomorrow = shift_date(today, 1)
-    rooms = api.free_rooms(today, tomorrow)
+    rooms = own_rooms(api.free_rooms(today, tomorrow))
     assert rooms, "Нет свободных номеров на сегодня, проверить заезд вчера нельзя"
     slot = {"roomNumber": rooms[0], "checkIn": today, "checkOut": tomorrow}
     booking = create_booking(USER, slot=slot)

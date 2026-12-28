@@ -14,3 +14,5 @@ pymongo>=4.18.3
 # Нужна pytest только в Windows. Если собрать lock-файл в Linux, без этой строки colorama
 # в него не попадёт: установка с хэшами в Windows сломается. Маркер sys_platform не помогает.
 colorama>=0.4.6
+# pytest-xdist — параллельный запуск: python -m pytest -n 6 (docs/development.md).
+pytest-xdist>=3.9.0

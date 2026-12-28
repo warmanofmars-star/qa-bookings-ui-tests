@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 
 from checks import expect_row
 from config import ADMIN, USER
-from data.builders import free_slot, shift_date
+from data.builders import free_slot, own_rooms, shift_date
 from data.rooms import DELUXE, STANDARD, SUITE, expected_price
 from pages.bookings_page import BookingsPage
 from pages.notification import SuccessNotification
@@ -18,10 +18,15 @@ from pages.notification import SuccessNotification
 @pytest.mark.parametrize(
     "page_fixture,user", [("user_page", USER), ("admin_page", ADMIN)], ids=["user", "admin"]
 )
-def test_created_booking_is_shown(request, new_booking, saved_bookings, api_as, page_fixture, user):
+def test_created_booking_is_shown(
+    request, new_booking, saved_bookings, api_as, booking_tag, page_fixture, user
+):
     data = new_booking(free_slot(nights=3, room=33), guests=2)
     page = request.getfixturevalue(page_fixture)
     bookings_page = BookingsPage(page)
+    if user is ADMIN:
+        # ADMIN видит брони всех процессов: без поиска новая строка может уйти с первой страницы.
+        bookings_page.filter_by({"name": booking_tag})
     form = bookings_page.open_booking_form()
 
     form.create(data)
@@ -78,7 +83,7 @@ def test_check_in_today_is_allowed(bookings_page, new_booking, saved_bookings, a
     api = api_as(USER)
     today = api.server_today()
     tomorrow = shift_date(today, 1)
-    rooms = api.free_rooms(today, tomorrow)
+    rooms = own_rooms(api.free_rooms(today, tomorrow))
     assert rooms, "Нет свободных номеров на сегодня, проверить заезд сегодня нельзя"
     data = new_booking({"roomNumber": rooms[0], "checkIn": today, "checkOut": tomorrow})
     form = bookings_page.open_booking_form()

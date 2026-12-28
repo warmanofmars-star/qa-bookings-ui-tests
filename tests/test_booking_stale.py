@@ -44,10 +44,10 @@ def test_cancelled_booking_cannot_be_saved(open_bookings, create_booking, saved_
 @pytest.mark.br("BR-09", "BR-11")
 @pytest.mark.parametrize("action", ["edit", "confirm", "cancel", "delete"])
 def test_action_on_deleted_booking_shows_error(
-    open_bookings, create_booking, saved_bookings, api_as, action
+    open_bookings, create_booking, saved_bookings, api_as, booking_tag, action
 ):
     booking = create_booking(ADMIN)
-    bookings_page = open_bookings(ADMIN)
+    bookings_page = open_bookings(ADMIN, search=booking_tag)
     row = bookings_page.row_of(booking["id"])
     expect(row.root).to_be_visible()
     api_as(ADMIN).delete(booking["id"])

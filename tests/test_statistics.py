@@ -1,6 +1,7 @@
 """Раздел «Статистика»: числа до и после действия.
 
 На стенде есть и другие брони, поэтому сами числа не проверяются, только их изменение.
+Числа ADMIN — по всем броням стенда, отобрать свои нельзя. Поэтому тесты с ними помечены serial.
 """
 
 import pytest
@@ -56,7 +57,12 @@ def expect_values(statistics, expected):
 @pytest.mark.br("BR-08")
 @pytest.mark.parametrize(
     "user,scope",
-    [(USER, "По вашим бронированиям."), (ADMIN, "По всем бронированиям гостиницы (admin).")],
+    [
+        (USER, "По вашим бронированиям."),
+        # serial: если во время запроса другой процесс меняет брони, сервер отдаёт числа
+        # за разные моменты, и сумма по статусам или категориям не равна total.
+        pytest.param(ADMIN, "По всем бронированиям гостиницы (admin).", marks=pytest.mark.serial),
+    ],
     ids=["user", "admin"],
 )
 def test_total_is_sum_of_parts(open_statistics, create_booking, user, scope):
@@ -106,6 +112,8 @@ def test_revenue_counts_only_confirmed(open_statistics, create_booking, old, new
     expect_values(statistics, changed(before, revenue=revenue, **{old: -1, new: 1}))
 
 
+# serial: числа ADMIN до и после сравниваются точно, а брони других процессов их меняют.
+@pytest.mark.serial
 @pytest.mark.br("BR-09")
 def test_deleted_booking_is_not_counted(open_statistics, create_booking):
     statistics = open_statistics(ADMIN)
@@ -125,6 +133,8 @@ def test_deleted_booking_is_not_counted(open_statistics, create_booking):
     expect_values(statistics, before)
 
 
+# serial: числа ADMIN до и после сравниваются точно, а брони других процессов их меняют.
+@pytest.mark.serial
 @pytest.mark.br("BR-08")
 def test_booking_of_other_user_is_counted_only_for_admin(open_statistics, create_booking):
     user_statistics = open_statistics(USER)

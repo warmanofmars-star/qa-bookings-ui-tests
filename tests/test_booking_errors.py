@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 
 from checks import expect_field_errors, expect_rejected
 from config import USER
-from data.builders import free_slot, shift_date
+from data.builders import free_slot, own_rooms, shift_date
 from data.rooms import DELUXE, STANDARD, SUITE
 
 
@@ -72,7 +72,7 @@ def test_check_in_yesterday_is_rejected(bookings_page, new_booking, saved_bookin
     today = api.server_today()
     tomorrow = shift_date(today, 1)
     # Номер свободен, поэтому причина отказа — только дата.
-    rooms = api.free_rooms(today, tomorrow)
+    rooms = own_rooms(api.free_rooms(today, tomorrow))
     assert rooms, "Нет свободных номеров на сегодня, проверить заезд вчера нельзя"
     data = new_booking(
         {"roomNumber": rooms[0], "checkIn": shift_date(today, -1), "checkOut": tomorrow}

@@ -21,10 +21,10 @@ def test_user_does_not_see_bookings_of_others(open_bookings, create_booking):
     expect(bookings_page.row_of(other["id"]).root).to_have_count(0)
 
 
-def test_admin_sees_bookings_of_all_users(open_bookings, create_booking):
+def test_admin_sees_bookings_of_all_users(open_bookings, create_booking, booking_tag):
     bookings = [create_booking(USER), create_booking(OTHER_USER)]
 
-    bookings_page = open_bookings(ADMIN)
+    bookings_page = open_bookings(ADMIN, search=booking_tag)
 
     for booking in bookings:
         expect_row(bookings_page.row_of(booking["id"]), booking)
@@ -40,11 +40,11 @@ def test_admin_sees_bookings_of_all_users(open_bookings, create_booking):
     ids=["edit", "confirm", "cancel"],
 )
 def test_admin_manages_booking_of_user(
-    open_bookings, create_booking, saved_bookings, api_as, action, changes
+    open_bookings, create_booking, saved_bookings, api_as, booking_tag, action, changes
 ):
     booking = create_booking(USER)
     expected = {**booking, **changes}
-    row = open_bookings(ADMIN).row_of(booking["id"])
+    row = open_bookings(ADMIN, search=booking_tag).row_of(booking["id"])
 
     if action == "edit":
         form = row.edit()

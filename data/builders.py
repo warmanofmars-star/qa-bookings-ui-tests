@@ -3,33 +3,46 @@
 Активные брони одного номера не могут пересекаться (BR-04), поэтому каждому тесту нужны
 свои номер и даты. У каждого номера есть окна по 32 дня, идущие подряд от базовой даты.
 Окно выдаётся один раз за прогон: внутри него тест ставит любые брони и никому не мешает.
+
+При параллельном запуске базовая дата у всех процессов одна, а окна разные, причём сразу
+во всех номерах: процесс 0 берёт окна 0–7, процесс 1 — окна 8–15 и так далее.
 """
 
+import os
 import random
 from collections import Counter
 from datetime import date, timedelta
-from itertools import cycle
 
+from config import PROCESS, PROCESSES
 from data.rooms import STANDARD, category_of
 
 WINDOW_DAYS = 32  # больше максимума в 30 ночей
-# База — не дальше 1000 дней, 31 окно — ещё 992: дальше 2000 дней не бронируем,
-# те даты использует tests/demos/demo_flex.py.
-MAX_WINDOWS = 31
+# Бронируем в днях 400–2000 от сегодня: более поздние даты использует tests/demos/demo_flex.py.
+FIRST_DAY, LAST_DAY = 400, 2000
+# Сколько окон у процесса в каждом номере. Расчёт — docs/development.md, «Окна дат».
+MAX_WINDOWS = 31 if PROCESSES == 1 else 8
+MAX_PROCESSES = (LAST_DAY - FIRST_DAY) // (WINDOW_DAYS * 8)  # 6
+_LAST_BASE_DAY = min(1000, LAST_DAY - PROCESSES * MAX_WINDOWS * WINDOW_DAYS)
+assert _LAST_BASE_DAY >= FIRST_DAY, f"Окон дат хватает не больше чем на {MAX_PROCESSES} процессов"
 # Случайная база: брони разных прогонов почти никогда не встречаются.
-BASE_DATE = date.today() + timedelta(days=random.randint(400, 1000))
+# Имя прогона у всех его процессов одно, поэтому и база одна. Без -n имени нет (None).
+_random = random.Random(os.getenv("PYTEST_XDIST_TESTRUNUID"))
+BASE_DATE = date.today() + timedelta(days=_random.randint(FIRST_DAY, _LAST_BASE_DAY))
+
+# Заняты набором для таблицы (data/table_set.py), другим тестам не выдаются.
+TABLE_ROOMS = (36, 41)
 
 _used_windows = Counter()  # номер комнаты → сколько окон уже выдано
-_next_room = cycle(STANDARD.rooms)
 
 
-def free_slot(nights=2, room=None):
-    """Свободные номер и даты. Без room номера идут по кругу 1–30.
+def free_slot(nights=2, room=None, category=STANDARD):
+    """Свободные номер и даты. Без room — номер категории, у которого выдано меньше всего окон.
 
     nights=0, 31 или меньше нуля дают неверный период для проверки отказа.
     """
     if room is None:
-        room = next(_next_room)
+        rooms = [number for number in category.rooms if number not in TABLE_ROOMS]
+        room = min(rooms, key=lambda number: _used_windows[number])
     [slot] = free_slots([room], nights)
     return slot
 
@@ -49,9 +62,18 @@ def free_slots(rooms, nights=2):
     for room in rooms:
         _used_windows[room] = window + 1
 
-    check_in = (BASE_DATE + timedelta(days=window * WINDOW_DAYS)).isoformat()
+    days = (PROCESS * MAX_WINDOWS + window) * WINDOW_DAYS
+    check_in = (BASE_DATE + timedelta(days=days)).isoformat()
     check_out = shift_date(check_in, nights)
     return [{"roomNumber": room, "checkIn": check_in, "checkOut": check_out} for room in rooms]
+
+
+def own_rooms(rooms):
+    """Из этих номеров — только те, что достались процессу: номера делятся между ними поровну.
+
+    Нужно для броней на сегодня: окна дат здесь не помогают, день у всех процессов один.
+    """
+    return [room for room in rooms if room % PROCESSES == PROCESS]
 
 
 def shift_date(iso_date, days):

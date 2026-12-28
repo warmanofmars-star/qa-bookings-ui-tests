@@ -109,8 +109,9 @@ def run(pytester, monkeypatch, requested_versions):
     """Функция: запустить тесты SAMPLE по именам; без имён — полный прогон."""
 
     def run_pytest(*tests, registry=REGISTRY, options=()):
-        pytester.makeini("[pytest]\ntestpaths = tests")
-        tests_dir = pytester.mkdir("tests")
+        pytester.makeini("[pytest]\ntestpaths = tests\nmarkers = serial")
+        tests_dir = pytester.path / "tests"
+        tests_dir.mkdir(exist_ok=True)
         (tests_dir / "test_sample.py").write_text(SAMPLE, encoding="utf-8")
         registry_file = pytester.path / "known_defects.yaml"
         registry_file.write_text(registry, encoding="utf-8")
@@ -305,3 +306,99 @@ def test_unavailable_app_stops_run(run, monkeypatch):
     output = result.stdout.str() + result.stderr.str()
     assert "cannot get the build version" in output
     assert "ConnectionError" in output
+
+
+# --- Параллельный запуск (pytest-xdist) ---
+
+# В процессах xdist monkeypatch не действует: те же подмены делает conftest.py.
+PARALLEL_CONFTEST = """
+from pathlib import Path
+
+import known_defects
+
+known_defects.REGISTRY_FILE = Path(__file__).with_name("known_defects.yaml")
+known_defects.fetch_build_version = lambda: "3.0.0"
+"""
+# Второй файл: с --dist loadfile его тесты идут в другом процессе.
+SECOND_FILE = """
+import pytest
+
+
+def test_defect():
+    raise AssertionError("total is 6")
+
+
+def test_fixed():
+    pass
+
+
+@pytest.mark.serial
+def test_serial_defect():
+    raise AssertionError("total is 7")
+"""
+SECOND_FILE_TESTS = """\
+    - tests/test_second.py::test_defect
+    - tests/test_second.py::test_fixed
+    - tests/test_second.py::test_serial_defect
+"""
+PARALLEL = ["-p", "parallel_run", "-n", "2", "--dist", "loadfile"]
+
+
+@pytest.fixture
+def run_two_files(pytester, run):
+    """Функция: запустить тесты из двух файлов, по умолчанию в двух процессах."""
+
+    def run_pytest(*tests, registry=REGISTRY, conftest=PARALLEL_CONFTEST, options=PARALLEL):
+        pytester.makeconftest(conftest)
+        pytester.makepyfile(**{"tests/test_second": SECOND_FILE})
+        return run(*tests, registry=registry + SECOND_FILE_TESTS, options=options)
+
+    return run_pytest
+
+
+def test_parallel_run_has_one_summary_with_total_counts(run_two_files):
+    result = run_two_files()
+
+    # Правила исходов те же, что и без -n: xfailed 8+1, failed 2+1 и т. д.
+    result.assert_outcomes(xfailed=9, failed=3, passed=4, errors=2)
+    result.stdout.fnmatch_lines(
+        [
+            "*known defects on 3.0.0*",
+            "issue  xfailed  different  fixed  title",
+            "#7           9          1      2  total is wrong",
+        ]
+    )
+    output = result.stdout.str()
+    assert output.count("known defects on 3.0.0") == 1
+    for test in ("test_sample.py::test_fixed", "test_second.py::test_fixed"):
+        assert output.count(f"  tests/{test}: #7 looks fixed") == 1
+
+
+def test_unknown_id_is_reported_once_in_parallel_run(run_two_files):
+    result = run_two_files(registry=STALE)
+
+    # Тест serial есть в реестре и не запускался, но о нём предупреждения нет.
+    result.stdout.fnmatch_lines([STALE_WARNING])
+    assert result.stdout.str().count("is not among collected tests") == 1
+
+
+@pytest.mark.parametrize(
+    "options",
+    [["-m", "serial"], [*PARALLEL, "-k", "test_defect"]],
+    ids=["serial_only", "parallel_k"],
+)
+def test_unknown_id_is_not_reported_in_part_of_parallel_run(run_two_files, options):
+    result = run_two_files(registry=STALE, options=options)
+
+    result.stdout.no_fnmatch_line("*is not among collected tests*")
+
+
+def test_unavailable_app_stops_parallel_run(run_two_files):
+    conftest = PARALLEL_CONFTEST.replace(
+        'fetch_build_version = lambda: "3.0.0"', 'BASE_URL = "http://127.0.0.1:1"'
+    )
+
+    result = run_two_files(conftest=conftest)
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    assert "cannot get the build version" in result.stdout.str() + result.stderr.str()

@@ -355,6 +355,31 @@ def test_cancelled_booking_leaves_pending_filter(open_bookings, create_booking, 
     expect_table(bookings_page, [kept], size=10)
 
 
+@pytest.mark.br("BR-09")
+def test_only_booking_on_last_page_is_deleted(open_bookings, create_booking, booking_tag):
+    size = 5
+    created = [create_booking(USER, name=f"Guest {n} {booking_tag}") for n in range(size + 1)]
+    [deleted, *left] = created
+    table = open_bookings(ADMIN)
+    table.filter_by({"name": booking_tag})
+    table.set_page_size(size)
+    expect_table(table, newest_first(created), size)
+    table.next_page()
+    expect_table(table, newest_first(created), size, page=2)
+    row = table.row_of(deleted["id"])
+
+    row.delete().accept()
+
+    expect(row.root).to_have_count(0)
+    # Таблица загрузилась: в ней есть строки или сообщение, что броней нет.
+    expect(table.rows.or_(table.empty_message).first).to_be_visible()
+    expect(table.empty_message, "Брони остались, а таблица сообщает, что их нет").to_have_count(0)
+    # Осталось пять броней по пять на странице, поэтому видны все.
+    # Номер страницы не проверяется: требования о нём молчат.
+    expect(table.guest_names).to_have_text(names(newest_first(left)))
+    expect(table.counter).to_have_text(f"Показано 1–{size} из {size}")
+
+
 # --- Чужие брони ---
 
 

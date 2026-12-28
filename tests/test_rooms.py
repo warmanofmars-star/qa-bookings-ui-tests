@@ -180,6 +180,59 @@ def test_no_rooms_for_impossible_filters(rooms_page):
     expect_nothing_free(rooms_page, dates)
 
 
+# --- Гонка ответов ---
+
+
+@pytest.mark.parametrize("action", ["new_search", "all_rooms"])
+def test_late_search_response_does_not_replace_newer_one(rooms_page, action):
+    page = rooms_page.page
+    dates = dates_of(free_slot())
+    first_request = re.compile(r"/api/rooms/availability\?.*category=suite")
+    held = []
+    page.route(first_request, held.append)  # запрос ждёт, пока тест его не отпустит
+    with page.expect_request(first_request):
+        rooms_page.search({**dates, "category": SUITE.name})
+
+    if action == "new_search":
+        rooms_page.search({"category": DELUXE.name})
+        newer = DELUXE.rooms
+        expect_free_rooms(rooms_page, newer, dates)
+    else:
+        rooms_page.show_all()
+        newer = ALL_ROOMS
+        expect_all_rooms(rooms_page)
+
+    [route] = held
+    # Приложение может само отменить старый запрос, тогда опоздавшего ответа не будет.
+    if not route.request.failure:
+        with page.expect_event("requestfinished", lambda request: request == route.request):
+            route.continue_()
+    # Два кадра: приложение успело бы показать старый ответ.
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(rooms_page.numbers, "Поздний ответ заменил новый результат").to_have_text(
+        [f"№{room}" for room in newer]
+    )
+
+
+# --- Без входа ---
+
+
+@pytest.mark.br("§2")
+def test_anonymous_visitor_sees_rooms(login_page):
+    page = login_page.page
+    menu_item = Header(page).menu_items.filter(has_text="Номера")
+    # Приложение загрузилось: виден первый экран, каким бы он ни был.
+    expect(login_page.form.or_(menu_item).filter(visible=True).first).to_be_visible()
+
+    expect(menu_item, "Без входа нет пункта меню «Номера»").to_be_visible()
+
+    rooms_page = open_rooms(page)
+    expect_all_rooms(rooms_page)
+    dates = dates_of(free_slot())
+    rooms_page.search(dates)
+    expect_free_rooms(rooms_page, ALL_ROOMS, dates)
+
+
 # --- Занятые номера ---
 
 

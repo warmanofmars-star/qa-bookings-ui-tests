@@ -1,5 +1,7 @@
 """BR-08: смена пользователя в одной вкладке, без перезагрузки страницы."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -26,7 +28,7 @@ def statistics_texts(page):
     return values.all_text_contents()
 
 
-# Список отчётов здесь не проверяется: docs/COVERAGE.md, вопрос 30.
+# Список отчётов проверяет test_reports.py, экран до ответа сервера и поиск — тесты ниже.
 @pytest.mark.br("BR-08", "§8")
 def test_next_user_does_not_see_data_of_previous_one(create_booking, new_context, login_page):
     # Дорогая бронь: статистика двух пользователей точно разная.
@@ -60,3 +62,60 @@ def test_next_user_does_not_see_data_of_previous_one(create_booking, new_context
     form.cancel()
     header.open_section("Статистика")
     expect(StatisticsPage(page).values).to_have_text(other_statistics)
+
+
+def never_answer(route):
+    """Обработчик page.route: запрос отправлен, а ответа всё нет."""
+
+
+@pytest.mark.br("BR-08", "§8")
+def test_previous_bookings_are_not_shown_before_response(create_booking, login_page):
+    booking = create_booking(USER)
+    page = login_page.page
+    row = BookingsPage(page).row_of(booking["id"])
+    log_in(login_page, USER)
+    expect(row.root).to_be_visible()
+    Header(page).logout()
+    bookings_request = re.compile(r"/api/bookings\?")
+    page.route(bookings_request, never_answer)
+
+    with page.expect_request(bookings_request):
+        log_in(login_page, OTHER_USER)
+
+    expect(row.root, "До ответа сервера видна бронь предыдущего пользователя").to_be_hidden()
+
+
+@pytest.mark.br("BR-08", "BR-10", "§8")
+def test_previous_statistics_are_not_shown_before_response(create_booking, login_page):
+    create_booking(USER)  # числа точно не нулевые
+    page = login_page.page
+    header = Header(page)
+    log_in(login_page, USER)
+    previous = statistics_texts(page)
+    header.logout()
+    statistics_request = "**/api/statistics"
+    page.route(statistics_request, never_answer)
+    log_in(login_page, OTHER_USER)
+
+    with page.expect_request(statistics_request):
+        header.open_section("Статистика")
+
+    statistics = StatisticsPage(page)
+    expect(statistics.refresh_button).to_be_visible()
+    expect(
+        statistics.values, "До ответа сервера видна статистика предыдущего пользователя"
+    ).not_to_have_text(previous)
+
+
+@pytest.mark.br("BR-08", "§8")
+def test_guest_name_in_search_is_cleared(booking_tag, login_page):
+    bookings_page = BookingsPage(login_page.page)
+    log_in(login_page, USER)
+    bookings_page.filter_by({"name": f"Guest {booking_tag}"})
+    Header(login_page.page).logout()
+
+    log_in(login_page, OTHER_USER)
+
+    expect(
+        bookings_page.filters["name"], "В поиске осталось имя гостя предыдущего пользователя"
+    ).to_have_value("")

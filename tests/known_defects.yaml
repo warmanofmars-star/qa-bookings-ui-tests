@@ -1,0 +1,68 @@
+# Реестр известных дефектов. Как он работает — tests/known_defects.py,
+# что делать при каждом исходе — docs/development.md.
+#
+# Поля записи, все обязательные:
+#   issue  — номер issue на GitHub;
+#   title  — суть дефекта одной строкой;
+#   url    — ссылка на issue;
+#   builds — список версий (поле version из GET /api/info), на которых дефект известен.
+#            На других сборках запись не действует;
+#   match  — регулярное выражение или список выражений: достаточно совпадения с одним.
+#            Ищется в тексте исключения теста, без цветов терминала. Описывайте в нём суть
+#            дефекта: свой текст из expect(..., "текст") и то, что оказалось на экране;
+#   tests  — список node id. С параметрами — один случай: test_x[user]. Без параметров —
+#            все параметры теста: test_x. Имя браузера не пишите: test_x[chromium-user]
+#            в записи — это test_x[user]. Иначе запись действует только в этом браузере.
+
+- issue: 6
+  title: Bookings table is empty after deleting the only booking on the last page
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/6
+  builds: ["3.0.0"]
+  match: 'Брони остались, а таблица сообщает, что их нет\nExpected value: .*\nActual value: 1\b'
+  tests:
+    - tests/test_booking_table.py::test_only_booking_on_last_page_is_deleted
+
+- issue: 8
+  title: Late response to an old room search replaces the new result
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/8
+  builds: ["3.0.0"]
+  # На экране ровно номера старого поиска: все suite.
+  match: |-
+    Поздний ответ заменил новый результат
+    Expected value: .*
+    Actual value: \['№46', '№47', '№48', '№49', '№50'\]
+  tests:
+    - tests/test_rooms.py::test_late_search_response_does_not_replace_newer_one
+
+- issue: 9
+  title: Anonymous visitor cannot see rooms in the web app (§2)
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9
+  builds: ["3.0.0"]
+  match: 'Без входа нет пункта меню «Номера»\nActual value: None\nError: element\(s\) not found'
+  tests:
+    - tests/test_rooms.py::test_anonymous_visitor_sees_rooms
+
+- issue: 11
+  title: Data of the previous user stays in the tab after logout (BR-08)
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11
+  builds: ["3.0.0"]
+  match:
+    - 'Виден отчёт предыдущего пользователя\nActual value: visible'
+    - 'До ответа сервера видна бронь предыдущего пользователя\nActual value: visible'
+    # \1 — на экране те же числа, что были у предыдущего пользователя.
+    - 'До ответа сервера видна статистика предыдущего пользователя\nExpected value: ''(\[.+\])''\nActual value: \1'
+    - 'В поиске осталось имя гостя предыдущего пользователя\nExpected value: .*\nActual value: Guest ui-'
+  tests:
+    - tests/test_reports.py::test_next_user_does_not_see_reports_of_previous_one
+    - tests/test_user_switch.py::test_previous_bookings_are_not_shown_before_response
+    - tests/test_user_switch.py::test_previous_statistics_are_not_shown_before_response
+    - tests/test_user_switch.py::test_guest_name_in_search_is_cleared
+
+- issue: 12
+  title: Report stays in "processing" forever after one failed status check
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/12
+  builds: ["3.0.0"]
+  # До этой проверки тест убедился, что на сервере отчёт уже готов.
+  match: 'expected to have text ''ready''\nActual value:\s+processing\b'
+  tests:
+    - tests/test_reports.py::test_report_becomes_ready_after_new_login

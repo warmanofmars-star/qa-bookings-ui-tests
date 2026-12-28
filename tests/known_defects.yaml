@@ -66,3 +66,21 @@
   match: 'expected to have text ''ready''\nActual value:\s+processing\b'
   tests:
     - tests/test_reports.py::test_report_becomes_ready_after_new_login
+
+- issue: 15
+  title: Double click on "Зарегистрироваться" creates two users with the same e-mail
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/15
+  builds: ["3.0.0"]
+  # Два запроса уходят каждый раз, а второй пользователь появляется не всегда: гонка на сервере.
+  match: 'Двойной клик отправил запросов на регистрацию: 2\b'
+  tests:
+    - tests/test_registration.py::test_double_click_creates_one_user
+
+- issue: 16
+  title: Booking window with guest data stays open over the login form after the login expires
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/16
+  builds: ["3.0.0"]
+  # До этой проверки тест убедился, что форма входа уже открыта.
+  match: 'Окно брони осталось поверх формы входа\nActual value: visible'
+  tests:
+    - tests/test_expired_login.py::test_booking_window_is_closed

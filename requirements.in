@@ -7,6 +7,8 @@ pytest-playwright>=0.10.0
 pytest>=9.2.0
 # requests — подготовка и уборка данных через API (api/bookings_api.py).
 requests>=2.34.2
+# PyYAML — реестр известных дефектов (tests/known_defects.yaml).
+PyYAML>=6.0.3
 # pymongo тесты пока не используют: понадобится на следующих уроках.
 pymongo>=4.18.3
 # Нужна pytest только в Windows. Если собрать lock-файл в Linux, без этой строки colorama

@@ -10,6 +10,9 @@ from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
 
+# Реестр известных дефектов: tests/known_defects.yaml.
+pytest_plugins = ["known_defects"]
+
 
 @pytest.fixture(scope="session")
 def base_url():

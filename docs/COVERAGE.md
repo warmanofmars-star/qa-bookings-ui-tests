@@ -20,7 +20,7 @@ All file names below are in `tests/`.
 | BR-05 Price | ✅ | `test_booking_price.py`: price in the form and in the table for rooms 1, 30, 31, 45, 46, 50 with 1 and 30 nights; new price after a change of room or dates; no price when nights cannot be counted. `test_booking_create.py`: status `pending`. `test_booking_edit.py`: new price in the form, in the table and on the server after a change of room and dates. `test_rooms.py`: price for the whole stay on all 50 cards for 1 and 30 nights; the same price in the form opened from a card. Ignored client values are in the API project | — |
 | BR-06 Status changes | ✅ | `test_booking_actions.py`: buttons for each status; all three allowed changes; declined cancellation. `test_booking_edit.py`: a confirmed booking stays confirmed after editing. `test_booking_stale.py`: a cancelled booking cannot be confirmed. `test_booking_table.py`: a cancelled booking leaves the `pending` filter. All forbidden changes are in the API project. Two simultaneous requests can both change the status ([#36](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/36)): checked in the API project, no UI test | — |
 | BR-07 Cancelled booking is frozen | ✅ | `test_booking_actions.py`: no edit, confirm or cancel buttons for a cancelled booking. `test_booking_stale.py`: a form opened before the cancellation is not saved | — |
-| BR-08 Access to data | ⚠️ | `test_booking_access.py`: a user does not see a booking of another user; admin sees both, and edits, confirms and cancels a user's booking without changing its owner. `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. `test_booking_table.py`: search and the counter include a booking of another user only for admin. `test_rooms.py`: a room booked by another user is not free, although the user does not see the booking. `test_statistics.py`: a booking of another user is counted only for admin. `test_reports.py`: the file of a user has no booking of another user, the file of admin has both. `test_user_switch.py`: after another user logs in in the same tab, the bookings table, the booking form and the statistics have no data of the previous user. Access by id is in the API project | After a change of user in the same tab: the list of reports (question 30), the screen before the server answers (question 31), the filters (question 32) |
+| BR-08 Access to data | ⚠️ | `test_booking_access.py`: a user does not see a booking of another user; admin sees both, and edits, confirms and cancels a user's booking without changing its owner. `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. `test_booking_table.py`: search and the counter include a booking of another user only for admin. `test_rooms.py`: a room booked by another user is not free, although the user does not see the booking. `test_statistics.py`: a booking of another user is counted only for admin. `test_reports.py`: the file of a user has no booking of another user, the file of admin has both. `test_user_switch.py`: after another user logs in in the same tab, the bookings table, the booking form and the statistics have no data of the previous user. Access by id is in the API project | After a change of user in the same tab: the list of reports, the screen before the server answers and the guest name in the search are a known defect ([#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11)); the other filters are not checked (question 32) |
 | BR-09 Delete | ✅ | `test_booking_actions.py`: the button is only for admin; the window names the booking id; declined and accepted deletion; the dates are free again. `test_booking_stale.py`: actions on a deleted booking. `test_statistics.py`: a deleted confirmed booking is not counted. `test_reports.py`: a deleted booking is not in the file | — |
 | BR-10 Statistics | ✅ | `test_statistics.py`: the total is the sum by status and by category for user and admin; a new booking of each category; revenue after all three status changes; deletion; a booking of another user. The tests compare the numbers before and after an action. Exact numbers are in the API project | — |
 | BR-11 Errors | ⚠️ | `test_booking_errors.py`: the form names and highlights the wrong fields, keeps the input, creates nothing, and the error goes away after the fix. `test_booking_edit.py`: the same when editing, and the booking is not changed. `test_booking_stale.py`: errors 409 and 404 for a booking that was cancelled or deleted. `test_booking_table.py`: wrong room in the filter. `test_rooms.py`: wrong dates in the room search; a room taken after the search. `test_login.py`: login errors. Response format is in the API project | Errors on the registration, statistics and reports screens. Only the `failed` status of a report is checked (`test_reports.py`) |
@@ -29,7 +29,7 @@ All file names below are in `tests/`.
 
 | Section | Status | Covered by | Missing |
 |---|---|---|---|
-| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`, `test_booking_access.py`: user and admin. `test_booking_actions.py`: buttons for each role | What an anonymous visitor can see (question 29) |
+| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`, `test_booking_access.py`: user and admin. `test_booking_actions.py`: buttons for each role | Rooms without login: [#9](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9), known defect |
 | §3 Rooms | ✅ | `test_booking_price.py`: category, capacity and price of all 50 rooms in the form. `test_rooms.py`: the same on the room cards; search by guests, by category and by both | — |
 | §4 Booking fields | ✅ | `test_booking_create.py`: name of 2 and 100 characters, empty, short and 500-character notes, no 501st character. `test_booking_errors.py`: name of 0, 1 and 101 characters or only spaces; empty and wrong e-mail. `test_booking_edit.py`: each field changed alone and all together, notes cleared, wrong name and e-mail | — |
 | §5 Business rules | — | See the table above | — |
@@ -47,9 +47,23 @@ All file names below are in `tests/`.
 | Bookings table | ⚠️ | `test_booking_create.py`, `test_booking_edit.py`: every value of a new and of a changed row except creation time. `test_booking_actions.py`: buttons in the row. `test_booking_table.py`: search, filters, sorting, pages, refresh, HTML in a guest name | Creation time in the row (question 21) |
 | New booking window | ✅ | `test_booking_create.py`, `test_booking_errors.py`, `test_booking_overlap.py`, `test_booking_price.py`. `test_booking_window.py`: Cancel, cross and Escape; a clean form when opened again; double click creates one booking. `test_booking_edit.py`: its own initial values after editing | — |
 | Edit booking window | ✅ | `test_booking_edit.py`: booking data in the form, saving, rejection, Cancel, cross and Escape. `test_booking_stale.py`: saving after the booking was cancelled or deleted | — |
-| Rooms | ⚠️ | `test_rooms.py`: list of all rooms, search, filters, nothing found, errors, return to the full list, booking from a card with and without a search, closed form | A late response replaces a newer result (question 23) |
-| Statistics | ✅ | `test_statistics.py`: all numbers, the text about whose bookings are counted, “Обновить”. `test_user_switch.py`: another user in the same tab | Before the server answers after a change of user (question 31) |
-| Reports | ⚠️ | `test_reports.py`: order, waiting, filter, number of rows, download, failure | Creation time in the row; a change of user (question 30); an error while the report is being prepared (question 34) |
+| Rooms | ⚠️ | `test_rooms.py`: list of all rooms, search, filters, nothing found, errors, return to the full list, booking from a card with and without a search, closed form | A late response replaces a newer result: [#8](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/8), known defect |
+| Statistics | ✅ | `test_statistics.py`: all numbers, the text about whose bookings are counted, “Обновить”. `test_user_switch.py`: another user in the same tab | Before the server answers after a change of user: [#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11), known defect |
+| Reports | ⚠️ | `test_reports.py`: order, waiting, filter, number of rows, download, failure | Creation time in the row; a `500` answer while the report is being prepared (question 34). A change of user ([#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11)) and a logout during the preparation ([#12](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/12)) are known defects |
+
+## Known defects
+
+The tests below expect the right behaviour and fail because of a defect in the app. The register
+`tests/known_defects.yaml` marks them as `xfailed` on the listed build. How it works: [development.md](development.md)
+(in Russian).
+
+| Issue | Defect | Build | Tests |
+|---|---|---|---|
+| [#6](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/6) | The table is empty after the only booking on the last page is deleted | 3.0.0 | `test_booking_table.py`: `test_only_booking_on_last_page_is_deleted` |
+| [#8](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/8) | A late response to an old room search replaces the new result | 3.0.0 | `test_rooms.py`: `test_late_search_response_does_not_replace_newer_one`, 2 cases |
+| [#9](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9) | An anonymous visitor cannot see rooms (§2) | 3.0.0 | `test_rooms.py`: `test_anonymous_visitor_sees_rooms` |
+| [#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11) | Data of the previous user stays in the tab after logout (BR-08) | 3.0.0 | `test_reports.py`: `test_next_user_does_not_see_reports_of_previous_one`; `test_user_switch.py`: `test_previous_bookings_are_not_shown_before_response`, `test_previous_statistics_are_not_shown_before_response`, `test_guest_name_in_search_is_cleared` |
+| [#12](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/12) | A report stays in `processing` after a logout during the preparation | 3.0.0 | `test_reports.py`: `test_report_becomes_ready_after_new_login` |
 
 ## Open questions
 
@@ -166,8 +180,8 @@ does now, not a requirement. If the answer is different, the test must be change
 17. **The only row on the last page is deleted.** With 6 bookings and 5 per page, delete the booking on page 2.
     The table says “Бронирований не найдено”, “Показано 6–5 из 5” and “2 / 1”, although 5 bookings are left.
     “Назад” can be clicked. This looks like a defect: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/6.
-    Should the previous page be opened? No test checks this yet: the test will be added together with
-    the register of known defects.
+    Should the previous page be opened? `test_only_booking_on_last_page_is_deleted` expects the bookings that are left,
+    no such message and a correct counter. It does not check the page number.
 18. **The table after a wrong filter.** For room 0 or 51 an error appears, and the table says “Не удалось загрузить
     список”. But the counter and the page number stay from the previous list (“Показано 6–10 из 12”, “2 / 3”), and
     “Вперёд” can still be clicked: it only repeats the error. Should they be cleared?
@@ -188,7 +202,8 @@ does now, not a requirement. If the answer is different, the test must be change
     “Все номера” is clicked, or the section is opened again, before the search is answered. In the same way a slow
     full list replaces the result of a quick search. The bookings table ignores late responses (question 16).
     This looks like a defect: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/8.
-    No test checks this yet: the test will be added together with the register of known defects.
+    `test_late_search_response_does_not_replace_newer_one` checks a second search and “Все номера”.
+    No test checks a slow full list that replaces the result of a quick search.
 24. **How the room search works.** `openapi.yaml` describes the request, not the screen.
     *Assumption:* the tests in `test_rooms.py` expect the following, as set in the test task or as the app does now:
     - the menu has four sections, only one is shown, and its item is highlighted (`test_menu_opens_section`);
@@ -224,26 +239,35 @@ does now, not a requirement. If the answer is different, the test must be change
     A double click on “Забронировать” opens one form with the right values; no test checks this.
 29. **Rooms without login.** §2 lets an anonymous visitor see rooms and their availability, and the API allows it.
     The app shows only the login screen, without the menu. Should the section be open to everyone?
-    Reported: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9. No test checks this yet: the test
-    will be added together with the register of known defects.
+    Reported: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9.
+    `test_anonymous_visitor_sees_rooms` expects the menu item “Номера”, the full list and the search.
+    *Assumption:* the section is opened from the same menu as after login.
 30. **Reports of the previous user.** After logout and login of another user in the same tab, “Отчёты” still shows
     the reports of the previous user: the id, the filter, the creation time and the number of rows. The file cannot
     be downloaded: the server answers `404`, and the user sees “Не удалось скачать отчёт”. This contradicts BR-08 and
-    looks like a defect. No test checks this: `test_next_user_does_not_see_data_of_previous_one` does not open “Отчёты”.
+    looks like a defect: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11.
+    Checked by `test_next_user_does_not_see_reports_of_previous_one`.
 31. **The screen before the server answers.** After a change of user in the same tab, the bookings table and the statistics
     show the data of the previous user until the server answers. With a slow server this is easy to see. If the statistics
-    request fails, the old numbers stay. This contradicts BR-08 and looks like a defect.
-    `test_next_user_does_not_see_data_of_previous_one` checks only the screen after the answer.
+    request fails, the old numbers stay. This contradicts BR-08 and looks like a defect:
+    https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11.
+    Checked by `test_previous_bookings_are_not_shown_before_response` and
+    `test_previous_statistics_are_not_shown_before_response`. `test_next_user_does_not_see_data_of_previous_one` checks
+    the screen after the answer. No test checks a failed statistics request.
 32. **Filters after a change of user.** The filters, sorting and page size of the bookings table stay for the next user,
     with the guest name typed by the previous one. The new user can see an empty table although they have bookings.
-    The login form also keeps the previous e-mail. Should all of this be cleared on logout? No test checks this.
+    The login form also keeps the previous e-mail. Should all of this be cleared on logout? The guest name is
+    part of https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11 and is checked by
+    `test_guest_name_in_search_is_cleared`. No test checks the other filters, the sorting, the page size and the e-mail.
 33. **How long the list of reports is kept.** A page reload clears the list, also when a report is being prepared.
     `openapi.yaml` has no request for a list of reports, so the user cannot find an old report again.
     Is this intended? No test checks this.
 34. **A report whose status check failed.** After one error the app never asks for the status again, and the row stays
     `processing`. This happens after a `500`, and also after a logout during the preparation: the login screen shows
     “401 UNAUTHORIZED”, and when the same user logs in again, the report never becomes ready. If another user logs in,
-    they see “404 NOT_FOUND” with the id of a report that is not theirs. This looks like a defect. No test checks this.
+    they see “404 NOT_FOUND” with the id of a report that is not theirs. This looks like a defect: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/12.
+    `test_report_becomes_ready_after_new_login` checks the logout. No test checks the `500` answer and the login of
+    another user.
 35. **Double click on “Сформировать CSV”.** The button is not blocked: two requests are sent and two equal reports appear.
     A double click in the booking form creates one booking (question 9). Should it be the same here? No test checks this.
     Two reports with different filters ordered one after another both become ready with the right number of rows.

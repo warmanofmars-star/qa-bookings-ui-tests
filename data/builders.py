@@ -13,11 +13,11 @@ from itertools import cycle
 from data.rooms import STANDARD, category_of
 
 WINDOW_DAYS = 32  # больше максимума в 30 ночей
-# База — не дальше 1500 дней, 15 окон — ещё 480: дальше 2000 дней не бронируем,
+# База — не дальше 1000 дней, 31 окно — ещё 992: дальше 2000 дней не бронируем,
 # те даты использует tests/demos/demo_flex.py.
-MAX_WINDOWS = 15
+MAX_WINDOWS = 31
 # Случайная база: брони разных прогонов почти никогда не встречаются.
-BASE_DATE = date.today() + timedelta(days=random.randint(400, 1500))
+BASE_DATE = date.today() + timedelta(days=random.randint(400, 1000))
 
 _used_windows = Counter()  # номер комнаты → сколько окон уже выдано
 _next_room = cycle(STANDARD.rooms)

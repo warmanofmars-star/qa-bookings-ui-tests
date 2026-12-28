@@ -5,6 +5,7 @@
 """
 
 import pytest
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
 from config import ADMIN, OTHER_USER, USER
@@ -131,3 +132,64 @@ def test_failed_report_cannot_be_downloaded(open_reports):
 
     expect(report.status).to_have_text("failed")
     expect(report.download_button).to_have_count(0)
+
+
+@pytest.mark.br("BR-08", "§8")
+def test_next_user_does_not_see_reports_of_previous_one(login_page):
+    header = Header(login_page.page)
+    reports = ReportsPage(login_page.page)
+    login_page.login(USER["email"], USER["password"])
+    header.open_section("Отчёты")
+    report = reports.create()
+    # Отчёт готов, и приложение больше не спрашивает о нём: выход этому не мешает.
+    expect_ready(report)
+
+    header.logout()
+    login_page.login(OTHER_USER["email"], OTHER_USER["password"])
+    expect(header.user_name).to_have_text(OTHER_USER["name"])
+    header.open_section("Отчёты")
+
+    expect(reports.create_button).to_be_visible()
+    expect(report.root, "Виден отчёт предыдущего пользователя").to_be_hidden()
+
+
+@pytest.mark.br("§8")
+def test_report_becomes_ready_after_new_login(login_page):
+    page = login_page.page
+    header = Header(page)
+    report_url = "**/api/reports/*"
+    server_statuses = []
+
+    def answer_processing(route):
+        """До выхода приложение не должно узнать, что отчёт уже готов."""
+        response = route.fetch()
+        body = response.json()
+        if response.ok:
+            server_statuses.append(body["status"])
+            body = {**body, "status": "processing", "rows": 0}
+            body.pop("readyAt", None)
+            body.pop("downloadUrl", None)
+        route.fulfill(response=response, json=body)
+
+    page.route(report_url, answer_processing)
+    login_page.login(USER["email"], USER["password"])
+    header.open_section("Отчёты")
+    with page.expect_event(
+        "response", lambda _: "ready" in server_statuses, timeout=REPORT_READY_TIMEOUT
+    ):
+        report = ReportsPage(page).create()
+    expect(report.status).to_have_text("processing")
+
+    try:
+        with page.expect_response(
+            lambda response: report.id in response.url and response.status == 401, timeout=5_000
+        ):
+            header.logout()
+    except PlaywrightTimeoutError:
+        pass  # приложение не спрашивает о статусе без входа — это тоже правильно
+    page.unroute(report_url)
+    login_page.login(USER["email"], USER["password"])
+    expect(header.user_name).to_have_text(USER["name"])
+    header.open_section("Отчёты")
+
+    expect_ready(report)

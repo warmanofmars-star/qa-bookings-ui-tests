@@ -18,6 +18,22 @@ def register_if_missing(base_url, user):
         raise RuntimeError(f"{user['email']} -> {response.status_code}: {response.text}")
 
 
+def can_log_in(base_url, user):
+    """Пускает ли сервер с этими e-mail и паролем: так видно, создан ли пользователь."""
+    login = {"email": user["email"], "password": user["password"]}
+    response = requests.post(f"{base_url}/api/auth/login", json=login, timeout=TIMEOUT)
+    if response.status_code not in (200, 400, 401):
+        raise RuntimeError(f"{user['email']} -> {response.status_code}: {response.text}")
+    return response.ok
+
+
+def database_name(base_url):
+    """Имя базы, с которой работает стенд."""
+    response = requests.get(f"{base_url}/api/info", timeout=TIMEOUT)
+    response.raise_for_status()
+    return response.json()["database"]
+
+
 class BookingsApi:
     """Клиент от имени одного пользователя, вход выполняется при создании."""
 

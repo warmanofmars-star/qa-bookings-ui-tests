@@ -31,11 +31,12 @@ RUNS = [
 def load_base_url():
     """Адрес стенда по умолчанию из config.py проекта.
 
-    BASE_URL из терминала на push влиять не должен, поэтому убираем его
+    BASE_URL и адрес базы из терминала на push влиять не должны, поэтому убираем их
     до импорта config. Тесты ниже запускаются с этим же окружением,
     значит, тоже пойдут на адрес по умолчанию.
     """
-    os.environ.pop("BASE_URL", None)
+    for name in ("BASE_URL", "MONGO_URL", "MONGO_DB"):
+        os.environ.pop(name, None)
     sys.path.insert(0, str(PROJECT_DIR))
     import config
 

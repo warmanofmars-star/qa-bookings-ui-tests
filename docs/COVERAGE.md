@@ -20,33 +20,33 @@ All file names below are in `tests/`.
 | BR-05 Price | ✅ | `test_booking_price.py`: price in the form and in the table for rooms 1, 30, 31, 45, 46, 50 with 1 and 30 nights; new price after a change of room or dates; no price when nights cannot be counted. `test_booking_create.py`: status `pending`. `test_booking_edit.py`: new price in the form, in the table and on the server after a change of room and dates. `test_rooms.py`: price for the whole stay on all 50 cards for 1 and 30 nights; the same price in the form opened from a card. Ignored client values are in the API project | — |
 | BR-06 Status changes | ✅ | `test_booking_actions.py`: buttons for each status; all three allowed changes; declined cancellation. `test_booking_edit.py`: a confirmed booking stays confirmed after editing. `test_booking_stale.py`: a cancelled booking cannot be confirmed. `test_booking_table.py`: a cancelled booking leaves the `pending` filter. All forbidden changes are in the API project. Two simultaneous requests can both change the status ([#36](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/36)): checked in the API project, no UI test | — |
 | BR-07 Cancelled booking is frozen | ✅ | `test_booking_actions.py`: no edit, confirm or cancel buttons for a cancelled booking. `test_booking_stale.py`: a form opened before the cancellation is not saved | — |
-| BR-08 Access to data | ⚠️ | `test_booking_access.py`: a user does not see a booking of another user; admin sees both, and edits, confirms and cancels a user's booking without changing its owner. `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. `test_booking_table.py`: search and the counter include a booking of another user only for admin. `test_rooms.py`: a room booked by another user is not free, although the user does not see the booking. `test_statistics.py`: a booking of another user is counted only for admin. `test_reports.py`: the file of a user has no booking of another user, the file of admin has both. `test_user_switch.py`: after another user logs in in the same tab, the bookings table, the booking form and the statistics have no data of the previous user. Access by id is in the API project | After a change of user in the same tab: the list of reports, the screen before the server answers and the guest name in the search are a known defect ([#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11)); the other filters are not checked (question 32) |
+| BR-08 Access to data | ⚠️ | `test_booking_access.py`: a user does not see a booking of another user; admin sees both, and edits, confirms and cancels a user's booking without changing its owner. `test_session.py`: the text about whose bookings are shown. `test_booking_create.py`: user and admin see the booking they created. `test_booking_table.py`: search and the counter include a booking of another user only for admin. `test_rooms.py`: a room booked by another user is not free, although the user does not see the booking. `test_statistics.py`: a booking of another user is counted only for admin. `test_reports.py`: the file of a user has no booking of another user, the file of admin has both. `test_user_switch.py`: after another user logs in in the same tab, the bookings table, the booking form and the statistics have no data of the previous user. `test_guest.py`: a guest sees no bookings, statistics or reports; a page reload and the Back button after logout do not return them. `test_expired_login.py`: with an expired login the sections and rows of the user are hidden. Access by id is in the API project | After a change of user in the same tab: the list of reports, the screen before the server answers and the guest name in the search are a known defect ([#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11)); the other filters are not checked (question 32). An expired login leaves the booking window with guest data open: [#16](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/16), known defect |
 | BR-09 Delete | ✅ | `test_booking_actions.py`: the button is only for admin; the window names the booking id; declined and accepted deletion; the dates are free again. `test_booking_stale.py`: actions on a deleted booking. `test_statistics.py`: a deleted confirmed booking is not counted. `test_reports.py`: a deleted booking is not in the file | — |
 | BR-10 Statistics | ✅ | `test_statistics.py`: the total is the sum by status and by category for user and admin; a new booking of each category; revenue after all three status changes; deletion; a booking of another user. The tests compare the numbers before and after an action. Exact numbers are in the API project | — |
-| BR-11 Errors | ⚠️ | `test_booking_errors.py`: the form names and highlights the wrong fields, keeps the input, creates nothing, and the error goes away after the fix. `test_booking_edit.py`: the same when editing, and the booking is not changed. `test_booking_stale.py`: errors 409 and 404 for a booking that was cancelled or deleted. `test_booking_table.py`: wrong room in the filter. `test_rooms.py`: wrong dates in the room search; a room taken after the search. `test_login.py`: login errors. Response format is in the API project | Errors on the registration, statistics and reports screens. Only the `failed` status of a report is checked (`test_reports.py`) |
+| BR-11 Errors | ⚠️ | `test_booking_errors.py`: the form names and highlights the wrong fields, keeps the input, creates nothing, and the error goes away after the fix. `test_booking_edit.py`: the same when editing, and the booking is not changed. `test_booking_stale.py`: errors 409 and 404 for a booking that was cancelled or deleted. `test_booking_table.py`: wrong room in the filter. `test_rooms.py`: wrong dates in the room search; a room taken after the search. `test_login.py`: login errors. `test_registration.py`: each wrong field and a taken e-mail. `test_expired_login.py`: the message about an expired login. Response format is in the API project | Errors on the statistics and reports screens, except an expired login. Only the `failed` status of a report is checked (`test_reports.py`) |
 
 ## Other sections of the requirements
 
 | Section | Status | Covered by | Missing |
 |---|---|---|---|
-| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`, `test_booking_access.py`: user and admin. `test_booking_actions.py`: buttons for each role | Rooms without login: [#9](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9), known defect |
+| §2 Roles | ⚠️ | `test_session.py`, `test_booking_create.py`, `test_booking_access.py`: user and admin. `test_booking_actions.py`: buttons for each role. `test_guest.py`, `test_registration.py`: a guest can open the login and registration forms, register and log in; a new user has the role `user` | Rooms without login: [#9](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9), known defect |
 | §3 Rooms | ✅ | `test_booking_price.py`: category, capacity and price of all 50 rooms in the form. `test_rooms.py`: the same on the room cards; search by guests, by category and by both | — |
 | §4 Booking fields | ✅ | `test_booking_create.py`: name of 2 and 100 characters, empty, short and 500-character notes, no 501st character. `test_booking_errors.py`: name of 0, 1 and 101 characters or only spaces; empty and wrong e-mail. `test_booking_edit.py`: each field changed alone and all together, notes cleared, wrong name and e-mail | — |
 | §5 Business rules | — | See the table above | — |
 | §6 Search, filters, sorting, pages | ✅ | `test_booking_table.py`: search by part of a name, in another case, in Cyrillic, with `&`, `+`, `%`, `#`; nothing found; each filter and all filters together; reset; default order and sorting by four columns in both directions, also with a filter; pages of 5, 10, 20 and 50; return to the first page; refresh; a late response. The full search matrix is in the API project | — |
 | §7 Reports | ✅ | `test_reports.py`: `processing`, then `ready`; the download and the file name; the header and all columns; names with a comma, quotes and Cyrillic; the number of rows; the filter by each status; a report prepared while another section is open; the `failed` status. A download before the report is ready (`409`) is in the API project | — |
-| §8 Login | ⚠️ | `test_login.py`: login, wrong data, logout. `test_session.py`: the user stays logged in after a page reload. `test_user_switch.py`: logout and login of another user in the same tab | Expired token on the screen |
+| §8 Login | ⚠️ | `test_login.py`: login, wrong data, logout. `test_session.py`: the user stays logged in after a page reload. `test_user_switch.py`: logout and login of another user in the same tab. `test_registration.py`: a new user logs in with the password from the registration; the password is hidden. `test_expired_login.py`: expired login when a section is opened, a report is ordered, a booking is saved, confirmed, cancelled or deleted; a broken token in the saved login | A double click on “Зарегистрироваться” ([#15](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/15)) and the booking window after an expired login ([#16](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/16)) are known defects |
 
 ## Screens
 
 | Screen | Status | Covered by | Missing |
 |---|---|---|---|
 | Login | ✅ | `test_login.py`, `test_smoke.py` | — |
-| Registration | ❌ | — | Everything |
+| Registration | ⚠️ | `test_registration.py`: registration, login and the first booking; name of 2 and 100 characters, password of 8 and 64; name of 0, 1 and 101 characters, password of 0, 7 and 65, empty and wrong e-mail; correction after an error; taken e-mail; double click; hidden password; HTML in the name | A double click sends two requests and can create two users: [#15](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/15), known defect. The cause on the server is [#35](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/35) of the API project |
 | Header | ✅ | `test_session.py`, `test_login.py`: name, role, logout. `test_rooms.py`: the menu opens each of the four sections | — |
 | Bookings table | ⚠️ | `test_booking_create.py`, `test_booking_edit.py`: every value of a new and of a changed row except creation time. `test_booking_actions.py`: buttons in the row. `test_booking_table.py`: search, filters, sorting, pages, refresh, HTML in a guest name | Creation time in the row (question 21) |
 | New booking window | ✅ | `test_booking_create.py`, `test_booking_errors.py`, `test_booking_overlap.py`, `test_booking_price.py`. `test_booking_window.py`: Cancel, cross and Escape; a clean form when opened again; double click creates one booking. `test_booking_edit.py`: its own initial values after editing | — |
-| Edit booking window | ✅ | `test_booking_edit.py`: booking data in the form, saving, rejection, Cancel, cross and Escape. `test_booking_stale.py`: saving after the booking was cancelled or deleted | — |
+| Edit booking window | ✅ | `test_booking_edit.py`: booking data in the form, saving, rejection, Cancel, cross and Escape. `test_booking_stale.py`: saving after the booking was cancelled or deleted. `test_expired_login.py`: saving with an expired login | The new and the edit window stay open over the login form: [#16](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/16), known defect |
 | Rooms | ⚠️ | `test_rooms.py`: list of all rooms, search, filters, nothing found, errors, return to the full list, booking from a card with and without a search, closed form | A late response replaces a newer result: [#8](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/8), known defect |
 | Statistics | ✅ | `test_statistics.py`: all numbers, the text about whose bookings are counted, “Обновить”. `test_user_switch.py`: another user in the same tab | Before the server answers after a change of user: [#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11), known defect |
 | Reports | ⚠️ | `test_reports.py`: order, waiting, filter, number of rows, download, failure | Creation time in the row; a `500` answer while the report is being prepared (question 34). A change of user ([#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11)) and a logout during the preparation ([#12](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/12)) are known defects |
@@ -64,6 +64,8 @@ The tests below expect the right behaviour and fail because of a defect in the a
 | [#9](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9) | An anonymous visitor cannot see rooms (§2) | 3.0.0 | `test_rooms.py`: `test_anonymous_visitor_sees_rooms` |
 | [#11](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11) | Data of the previous user stays in the tab after logout (BR-08) | 3.0.0 | `test_reports.py`: `test_next_user_does_not_see_reports_of_previous_one`; `test_user_switch.py`: `test_previous_bookings_are_not_shown_before_response`, `test_previous_statistics_are_not_shown_before_response`, `test_guest_name_in_search_is_cleared` |
 | [#12](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/12) | A report stays in `processing` after a logout during the preparation | 3.0.0 | `test_reports.py`: `test_report_becomes_ready_after_new_login` |
+| [#15](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/15) | A double click on “Зарегистрироваться” sends two requests and can create two users with the same e-mail | 3.0.0 | `test_registration.py`: `test_double_click_creates_one_user`, 2 cases |
+| [#16](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/16) | The booking window with guest data stays open over the login form after the login expires | 3.0.0 | `test_expired_login.py`: `test_booking_window_is_closed`, 2 cases |
 
 ## Open questions
 
@@ -76,7 +78,8 @@ does now, not a requirement. If the answer is different, the test must be change
    *Assumption:* the English text is expected by `test_booking_errors.py` (“Request validation failed”),
    `test_occupied_dates_are_rejected` and `test_booking_cannot_be_moved_to_occupied_dates`
    (“Room N is already booked”), `test_login_is_rejected`, the rejection tests in `test_booking_edit.py`
-   (“Request validation failed”), `test_cancelled_booking_cannot_be_saved`
+   (“Request validation failed”), `test_wrong_value_is_rejected_and_can_be_fixed` (“Request validation failed”),
+   `test_taken_email_is_rejected` (“… already exists”), `test_cancelled_booking_cannot_be_saved`
    (“A cancelled booking cannot be modified”), `test_deleted_booking_cannot_be_saved` (“Booking … not found”),
    `test_wrong_room_in_filter_shows_error` (“roomNumber must be an integer between 1 and 50”)
    and `test_room_taken_after_search_cannot_be_booked` (“Room N is already booked”).
@@ -285,3 +288,43 @@ does now, not a requirement. If the answer is different, the test must be change
 37. **How long “a few seconds” is.** §7 gives no limit. *Assumption:* the tests in `test_reports.py` wait up to 15 seconds.
 38. **Encoding of the file.** The file is in UTF-8 without a BOM. Excel may show Cyrillic names incorrectly.
     Should there be a BOM? `test_user_downloads_report` passes with either answer.
+39. **After registration.** The app does not log the new user in: the login form opens with the e-mail filled in and
+    the message “Регистрация успешна”. The requirements do not describe this step.
+    *Assumption:* all tests in `test_registration.py` that register a user expect this title and the login form.
+    If the app logs the user in at once, they must be changed.
+40. **Registration form after an error and after success.** The wrong field is named in the text but not highlighted,
+    unlike in the booking form. After a successful registration the name, the e-mail and the password stay in the hidden
+    form, also after login and logout. The next person at the same computer can open “Регистрация” and see them (the
+    password as dots), until the page is reloaded. Should the form be cleared and the field highlighted?
+    No test checks this.
+41. **What an expired login looks like.** §8 sets only the answer `401`.
+    *Assumption:* the tests in `test_expired_login.py` expect the following, as set in the test task or as the app does now:
+    - the login form opens, and a notification says “… войдите снова” (`expect_asked_to_log_in`);
+    - an open booking window is closed (`test_booking_window_is_closed`). Now it stays open over the login form with
+      the guest data, and the next user can see it, which contradicts BR-08. Reported: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/16.
+      If the window is closed, the entered data is lost. Should it be kept for the same user after the new login?
+      No test checks this;
+    - the broken token in the saved login opens the login form (`test_saved_broken_token_opens_login_form` does not
+      check the message).
+
+    A second notification repeats the error in English (“401 UNAUTHORIZED, Access token is invalid”). Is it needed?
+42. **Expired login in “Номера” and “Отчёты”.** These sections send no protected request when they are opened, so the
+    header still shows the user, and the reports ordered earlier stay on the screen. The user learns about the expired
+    login only after the next action. Is this acceptable? `test_rooms_are_shown_with_expired_login` expects the rooms
+    because §2 gives them to everyone. `test_report_order_asks_to_log_in` orders a report. No test checks that the
+    list of reports is hidden before that.
+43. **Logout in another tab.** After a logout in one tab, the second tab of the same browser keeps working as the user:
+    it opens the statistics and the bookings and creates a new booking. Only a page reload shows the login form. The
+    requirements have no logout request, and the token is valid until it expires (§8). Should a logout close all tabs?
+    No test checks this.
+44. **Second click on “Зарегистрироваться” while the answer is on its way.** The requirements do not say directly how many
+    requests the form sends. *Assumption:* a double click sends one request (`test_double_click_creates_one_user`).
+    Now it sends two every time: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/15.
+    The second user does not appear every time: it is a race on the server, and both requests must arrive almost
+    together (https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/35).
+    That is why the test checks the number of requests first, and then the users and the notifications.
+
+    If the server has already created the user,
+    the second request gets `409`: the user sees the success, and the hidden registration form keeps the error
+    “already exists”. `test_second_click_while_waiting_creates_one_user` expects one user and one notification,
+    it does not check the hidden error.

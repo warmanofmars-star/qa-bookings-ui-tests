@@ -6,6 +6,8 @@ from playwright.sync_api import expect
 
 from data.builders import nights_between
 from data.rooms import category_of, expected_price
+from pages.header import Header
+from pages.login_page import LoginPage
 
 HIGHLIGHTED = re.compile(r"\binvalid\b")
 
@@ -64,3 +66,16 @@ def expect_rejected(form, data, fields):
     expect(form.window).to_be_visible()
     for field, value in data.items():
         expect(form.fields[field]).to_have_value(str(value))
+
+
+def expect_logged_out(page):
+    """Показан вход, а шапка пользователя и его разделы скрыты.
+
+    «Номера» не проверяются: по §2 они доступны и без входа.
+    """
+    header = Header(page)
+    expect(LoginPage(page).form).to_be_visible()
+    expect(header.user_block).to_be_hidden()
+    for section in ("Бронирования", "Статистика", "Отчёты"):
+        expect(header.menu_items.filter(has_text=section)).to_be_hidden()
+        expect(header.sections[section]).to_be_hidden()

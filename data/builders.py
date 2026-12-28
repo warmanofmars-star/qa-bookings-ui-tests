@@ -1,4 +1,4 @@
-"""Тестовые данные брони.
+"""Тестовые данные брони и нового пользователя.
 
 Активные брони одного номера не могут пересекаться (BR-04), поэтому каждому тесту нужны
 свои номер и даты. У каждого номера есть окна по 32 дня, идущие подряд от базовой даты.
@@ -10,11 +10,13 @@
 
 import os
 import random
+import uuid
 from collections import Counter
 from datetime import date, timedelta
 
 from config import PROCESS, PROCESSES
 from data.rooms import STANDARD, category_of
+from db.users_db import TEST_DOMAIN
 
 WINDOW_DAYS = 32  # больше максимума в 30 ночей
 # Бронируем в днях 400–2000 от сегодня: более поздние даты использует tests/demos/demo_flex.py.
@@ -99,3 +101,12 @@ def booking_data(tag, slot=None, **changes):
         "notes": "",
         **changes,
     }
+
+
+def user_data(**changes):
+    """Правильные данные для регистрации; changes заменяют отдельные поля.
+
+    По домену и метке в e-mail уборка узнаёт пользователя из теста (db/users_db.py).
+    """
+    email = f"reg-{uuid.uuid4().hex[:10]}@{TEST_DOMAIN}"
+    return {"name": "New Guest", "email": email, "password": "Secret123!", **changes}

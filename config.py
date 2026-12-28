@@ -1,4 +1,4 @@
-"""Настройки тестов: адрес приложения, пользователи, номер процесса при параллельном запуске."""
+"""Настройки тестов: адреса приложения и базы, пользователи, номер процесса с -n."""
 
 import os
 
@@ -24,3 +24,7 @@ USER = own_user("anna", "Anna123!", "Anna Levi")
 OTHER_USER = own_user("mark", "Mark123!", "Mark Cohen")
 # Администратор один на все процессы: зарегистрировать второго нельзя.
 ADMIN = {"email": "admin@qabookings.test", "password": "Admin123!", "name": "Hotel Admin"}
+
+# База стенда нужна только для уборки пользователей, которых создал тест (db/users_db.py).
+MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27028")
+MONGO_DB = os.getenv("MONGO_DB", "qa_bookings_ui")

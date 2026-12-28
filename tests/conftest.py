@@ -4,10 +4,12 @@ import uuid
 
 import pytest
 from playwright.sync_api import Page
+from pymongo import MongoClient
 
-from api.bookings_api import BookingsApi, register_if_missing
-from config import ADMIN, BASE_URL, OTHER_USER, USER, WORKER
-from data.builders import booking_data
+from api.bookings_api import BookingsApi, database_name, register_if_missing
+from config import ADMIN, BASE_URL, MONGO_DB, MONGO_URL, OTHER_USER, USER, WORKER
+from data.builders import booking_data, user_data
+from db.users_db import UsersDb
 from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
@@ -213,3 +215,40 @@ def create_booking(save_booking, new_booking):
 def saved_bookings(api_as, booking_tag):
     """Функция: брони этого теста, которые сейчас есть на сервере."""
     return lambda: find_by_tag(api_as(ADMIN), booking_tag)
+
+
+@pytest.fixture(scope="session")
+def users_db(base_url):
+    """База стенда, только для уборки пользователей. Проверяется до того, как тест их создаст."""
+    stand = database_name(base_url)
+    assert stand == MONGO_DB, f"Стенд работает с базой {stand}, а уборка настроена на {MONGO_DB}"
+    with MongoClient(MONGO_URL, serverSelectionTimeoutMS=5_000) as client:
+        client.admin.command("ping")
+        yield UsersDb(client[MONGO_DB])
+
+
+@pytest.fixture
+def new_user(users_db):
+    """Функция: данные нового пользователя, new_user(name="Ab"). Регистрирует его сам тест.
+
+    После теста, даже упавшего, удаляются все пользователи с этими e-mail и их брони.
+    В тесте указывайте раньше страницы: тогда уборка пойдёт после её закрытия.
+    """
+    emails = []
+
+    def build(**changes):
+        user = user_data(**changes)
+        if user["email"]:  # с пустым e-mail удалять некого
+            emails.append(user["email"])
+        return user
+
+    yield build
+
+    errors = []
+    for email in emails:
+        try:
+            users_db.delete_test_user(email)
+        except Exception as error:  # остальных всё равно нужно удалить
+            errors.append(f"{email}: {error}")
+    if errors:
+        pytest.fail("Уборка: не удалены пользователи:\n" + "\n".join(errors))

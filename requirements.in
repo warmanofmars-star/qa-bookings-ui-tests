@@ -9,7 +9,7 @@ pytest>=9.2.0
 requests>=2.34.2
 # PyYAML — реестр известных дефектов (tests/known_defects.yaml).
 PyYAML>=6.0.3
-# pymongo тесты пока не используют: понадобится на следующих уроках.
+# pymongo — уборка пользователей, которых создал тест (db/users_db.py).
 pymongo>=4.18.3
 # Нужна pytest только в Windows. Если собрать lock-файл в Linux, без этой строки colorama
 # в него не попадёт: установка с хэшами в Windows сломается. Маркер sys_platform не помогает.

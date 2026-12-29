@@ -3,6 +3,7 @@
 from playwright.sync_api import Locator, Page
 
 from pages.booking_form import BookingForm
+from pages.step import step
 
 
 class RoomCard:
@@ -13,6 +14,7 @@ class RoomCard:
         self.price = root.locator(".room-price > span")
         self.book_button = root.get_by_role("button", name="Забронировать")
 
+    @step("Нажать «Забронировать» в карточке номера")
     def book(self) -> BookingForm:
         self.book_button.click()
         return BookingForm(self.root.page)
@@ -42,6 +44,7 @@ class RoomsPage:
         self.capacities = self.cards.get_by_text("гостей")
         self.prices = RoomCard(self.cards).price
 
+    @step("Найти свободные номера")
     def search(self, values: dict):
         """Заполнить поля из values, остальные не трогать, и найти свободные номера."""
         for name, value in values.items():
@@ -51,6 +54,7 @@ class RoomsPage:
                 self.fields[name].fill(value)
         self.search_button.click()
 
+    @step("Показать все номера")
     def show_all(self):
         self.show_all_button.click()
 

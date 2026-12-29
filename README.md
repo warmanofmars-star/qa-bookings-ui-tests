@@ -2,6 +2,9 @@
 
 [![lint](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/lint.yml)
 [![ui-tests](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/ui-tests.yml/badge.svg?branch=main)](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/ui-tests.yml)
+[![Allure report](https://img.shields.io/badge/Allure-live%20report-orange)](https://warmanofmars-star.github.io/qa-bookings-ui-tests/)
+
+**[Open the live test report](https://warmanofmars-star.github.io/qa-bookings-ui-tests/)**: both builds, steps, known defects with links to issues, screenshots. No GitHub login is needed.
 
 UI tests for QA Bookings, a small training web app for booking rooms.
 The tests open the app in a real browser and check registration, login, logout, an expired login and work with bookings:
@@ -30,6 +33,7 @@ run the tests.
 - pymongo to delete the users created by the tests: the API cannot do it
 - PyYAML to read the register of known defects
 - Docker Compose for the local test environment
+- Allure for the test report of both builds, published on GitHub Pages
 - ruff, pre-commit and pip-tools for code quality
 - GitHub Actions for code checks and for all UI tests on both builds: every run starts its own clean copy of the app in Docker. Details (in Russian): [docs/github-actions.md](docs/github-actions.md)
 

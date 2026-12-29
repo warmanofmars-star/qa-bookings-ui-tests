@@ -6,6 +6,7 @@ from playwright.sync_api import Locator, Page
 
 from pages.booking_form import BookingForm
 from pages.confirm_window import ConfirmWindow
+from pages.step import step
 
 
 class BookingRow:
@@ -30,17 +31,21 @@ class BookingRow:
         self.cancel_button = root.get_by_role("button", name="Отменить")
         self.delete_button = root.get_by_role("button", name="Удалить")
 
+    @step("Нажать «Изменить» в строке брони")
     def edit(self) -> BookingForm:
         self.edit_button.click()
         return BookingForm(self.root.page, title="Изменение бронирования", submit="Сохранить")
 
+    @step("Нажать «Подтвердить» в строке брони")
     def confirm(self):
         self.confirm_button.click()
 
+    @step("Нажать «Отменить» в строке брони")
     def cancel(self) -> ConfirmWindow:
         self.cancel_button.click()
         return ConfirmWindow(self.root.page)
 
+    @step("Нажать «Удалить» в строке брони")
     def delete(self) -> ConfirmWindow:
         self.delete_button.click()
         return ConfirmWindow(self.root.page)
@@ -83,10 +88,12 @@ class BookingsPage:
         self.previous_button = page.get_by_role("button", name="Назад")
         self.next_button = page.get_by_role("button", name="Вперёд")
 
+    @step("Нажать «Новое бронирование»")
     def open_booking_form(self) -> BookingForm:
         self.new_booking_button.click()
         return BookingForm(self.page)
 
+    @step("Заполнить фильтры таблицы")
     def filter_by(self, values: dict):
         """Заполнить фильтры из values, остальные не трогать.
 
@@ -100,21 +107,27 @@ class BookingsPage:
                 else:
                     self.filters[name].fill(str(value))
 
+    @step("Нажать «Сбросить» в фильтрах")
     def reset_filters(self):
         self.reset_button.click()
 
+    @step("Обновить таблицу броней")
     def refresh(self):
         self.refresh_button.click()
 
+    @step("Нажать заголовок столбца: сортировка по {column}")
     def click_sort(self, column: str):
         self.sort_headers[column].click()
 
+    @step("Показывать на странице: {size}")
     def set_page_size(self, size: int):
         self.page_size.select_option(str(size))
 
+    @step("Открыть следующую страницу таблицы")
     def next_page(self):
         self.next_button.click()
 
+    @step("Открыть предыдущую страницу таблицы")
     def previous_page(self):
         self.previous_button.click()
 

@@ -3,6 +3,7 @@
 from playwright.sync_api import Page
 
 from pages.registration_page import RegistrationPage
+from pages.step import step
 
 
 class LoginPage:
@@ -17,14 +18,17 @@ class LoginPage:
         self.error = page.get_by_test_id("login-error")
         self.registration_tab = page.get_by_role("button", name="Регистрация", exact=True)
 
+    @step("Открыть приложение")
     def open(self):
         self.page.goto("/")
 
+    @step("Войти как {email}")
     def login(self, email: str, password: str):
         self.email.fill(email)
         self.password.fill(password)
         self.submit_button.click()
 
+    @step("Открыть форму регистрации")
     def open_registration(self) -> RegistrationPage:
         self.registration_tab.click()
         return RegistrationPage(self.page)

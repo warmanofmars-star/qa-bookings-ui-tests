@@ -2,7 +2,8 @@
 
     python ci/run_tests.py [аргументы pytest]
 
-Запускает ci/run.sh. Результат в /reports: junit.xml и screenshots/ упавших тестов.
+Запускает ci/run.sh. Результат в /reports: junit.xml, screenshots/ упавших тестов
+и allure-results/ для отчёта Allure. На код выхода Allure не влияет.
 Коды: 0 — все прошли, 1 — есть упавшие, 2 — результату верить нельзя (код pytest не 0 и не 1,
 нет отчёта, тестов 0, часть тестов потеряна или посчитана дважды).
 """
@@ -16,6 +17,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPORTS = Path("/reports")
+ALLURE = REPORTS / "allure-results"
 # Trace не создаём: в нём токен и файлы приложения. --tb=short не печатает аргументы функций,
 # среди них бывает состояние входа с токеном, а лог и отчёт в CI публичные.
 OPTIONS = ["-p", "no:cacheprovider", "--tracing", "off", "--tb=short"]
@@ -111,6 +113,14 @@ def save_screenshots(source, target):
         shutil.copy(file, folder)
 
 
+def drop_incomplete_allure(folder, code, expected):
+    """Тесты прошли полностью, а результатов Allure меньше — удалить их: отчёт врал бы о числах."""
+    found = len(list(folder.glob("*-result.json")))
+    if code in (0, 1) and found != expected:
+        shutil.rmtree(folder, ignore_errors=True)
+        print(f"ci: ПРЕДУПРЕЖДЕНИЕ: результатов Allure {found} из {expected}, отчёта не будет")
+
+
 def main(args):
     expected = count_tests(args)
     if not expected:
@@ -126,7 +136,8 @@ def main(args):
         report = REPORTS / f"junit-{name}.xml"
         output = REPORTS / "test-results" / name
         # Свои параметры — последними: чужой -m не должен подменить отбор.
-        result = run_pytest(*args, *options, f"--junitxml={report}", f"--output={output}")
+        files = [f"--junitxml={report}", f"--output={output}", f"--alluredir={ALLURE}"]
+        result = run_pytest(*args, *options, *files)
         codes.append(result.returncode)
         reports.append(report)
         save_screenshots(output, REPORTS / "screenshots")
@@ -134,6 +145,7 @@ def main(args):
     root, problems = merge(reports)
     ET.ElementTree(root).write(REPORTS / "junit.xml", encoding="utf-8", xml_declaration=True)
     code, notes = verdict(codes, root, expected, problems)
+    drop_incomplete_allure(ALLURE, code, expected)
     print(f"\nci: коды pytest {codes}, итог {code}: {'; '.join(notes)}", flush=True)
     return code
 

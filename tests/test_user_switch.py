@@ -7,9 +7,11 @@ from playwright.sync_api import expect
 
 from config import OTHER_USER, USER
 from data.builders import free_slot
+from failures import HTTP_500, LOAD_BOOKINGS, LOAD_STATISTICS, broken
 from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
+from pages.notification import ErrorNotification
 from pages.statistics_page import StatisticsPage
 
 STATISTICS_VALUES = 8  # всего, три статуса, выручка, три категории
@@ -104,6 +106,45 @@ def test_previous_statistics_are_not_shown_before_response(create_booking, login
     expect(statistics.refresh_button).to_be_visible()
     expect(
         statistics.values, "До ответа сервера видна статистика предыдущего пользователя"
+    ).not_to_have_text(previous)
+
+
+@pytest.mark.br("BR-08", "BR-10", "BR-11", "§8")
+def test_previous_statistics_are_not_shown_after_error(create_booking, login_page):
+    create_booking(USER)  # числа точно не нулевые
+    page = login_page.page
+    header = Header(page)
+    log_in(login_page, USER)
+    previous = statistics_texts(page)
+    header.logout()
+    log_in(login_page, OTHER_USER)
+
+    with broken(page, LOAD_STATISTICS, HTTP_500):
+        header.open_section("Статистика")
+        expect(ErrorNotification(page).root).to_be_visible()
+
+    expect(
+        StatisticsPage(page).values, "После ошибки видна статистика предыдущего пользователя"
+    ).not_to_have_text(previous)
+
+
+@pytest.mark.br("BR-08", "BR-11", "§8")
+def test_previous_counter_is_not_shown_after_error(create_booking, login_page):
+    booking = create_booking(USER)
+    page = login_page.page
+    bookings_page = BookingsPage(page)
+    log_in(login_page, USER)
+    expect(bookings_page.row_of(booking["id"]).root).to_be_visible()
+    previous = bookings_page.counter.inner_text()
+    Header(page).logout()
+
+    with broken(page, LOAD_BOOKINGS, HTTP_500):
+        log_in(login_page, OTHER_USER)
+        expect(ErrorNotification(page).root).to_be_visible()
+
+    expect(bookings_page.row_of(booking["id"]).root).to_have_count(0)
+    expect(
+        bookings_page.counter, "После ошибки видно число броней предыдущего пользователя"
     ).not_to_have_text(previous)
 
 

@@ -68,6 +68,16 @@ def expect_rejected(form, data, fields):
         expect(form.fields[field]).to_have_value(str(value))
 
 
+def expect_clear_error(message):
+    """Сообщение об ошибке видно, в нём есть слова, а не технический мусор.
+
+    Сам текст требования не задают: docs/COVERAGE.md, Open questions.
+    """
+    expect(message).to_be_visible()
+    expect(message).to_have_text(re.compile(r"[A-Za-zА-Яа-яЁё]{3}"))
+    expect(message).not_to_have_text(re.compile(r"undefined|\bnull\b|\[object|</?\w+>"))
+
+
 def expect_logged_out(page):
     """Показан вход, а шапка пользователя и его разделы скрыты.
 

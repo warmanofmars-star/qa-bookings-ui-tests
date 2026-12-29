@@ -40,6 +40,9 @@ class BookingsApi:
     def __init__(self, base_url, user):
         self.base_url = base_url
         self.session = requests.Session()
+        # Новое соединение на каждый запрос. Сервер закрывает простаивающее примерно через 6 секунд,
+        # и запрос, ушедший в этот момент, обрывается: так срывалась уборка после упавших тестов.
+        self.session.headers["Connection"] = "close"
         login = self._send(
             "POST", "/api/auth/login", json={"email": user["email"], "password": user["password"]}
         )

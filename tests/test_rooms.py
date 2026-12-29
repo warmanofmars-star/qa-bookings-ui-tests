@@ -214,6 +214,34 @@ def test_late_search_response_does_not_replace_newer_one(rooms_page, action):
     )
 
 
+@pytest.mark.br("§2", "§3")
+def test_slow_full_list_does_not_replace_search_result(user_page):
+    dates = dates_of(free_slot())
+    rooms_page = RoomsPage(user_page)
+    full_list = "**/api/rooms"
+    # Таблица броней тоже запрашивает номера: ждём, пока она загрузится.
+    expect(BookingsPage(user_page).counter).to_contain_text("Показано")
+    held = []
+    user_page.route(full_list, held.append)  # запрос ждёт, пока тест его не отпустит
+    with user_page.expect_request(full_list):
+        Header(user_page).open_section("Номера")
+    rooms_page.search({**dates, "category": SUITE.name})
+    expect_free_rooms(rooms_page, SUITE.rooms, dates)
+
+    [route] = held
+    # Приложение может само отменить старый запрос, тогда опоздавшего ответа не будет.
+    if not route.request.failure:
+        with user_page.expect_event("requestfinished", lambda request: request == route.request):
+            route.continue_()
+    # Два кадра: приложение успело бы показать старый ответ.
+    user_page.evaluate(
+        "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+    )
+    expect(rooms_page.numbers, "Полный список заменил результат поиска").to_have_text(
+        [f"№{room}" for room in SUITE.rooms]
+    )
+
+
 # --- Без входа ---
 
 

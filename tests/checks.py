@@ -6,6 +6,7 @@ from playwright.sync_api import expect
 
 from data.builders import nights_between
 from data.rooms import category_of, expected_price
+from failures import CREATE_BOOKING, EDIT_BOOKING
 from pages.header import Header
 from pages.login_page import LoginPage
 
@@ -66,6 +67,42 @@ def expect_rejected(form, data, fields):
     expect(form.window).to_be_visible()
     for field, value in data.items():
         expect(form.fields[field]).to_have_value(str(value))
+
+
+def submit_for_rejection(form, saved_bookings, before=()):
+    """Отправить форму, дождаться ответа сервера и проверить, что брони остались как были.
+
+    before — брони теста до отправки, новые первыми. Вид ошибки проверяйте после этого:
+    принятая сервером бронь и плохо показанный отказ — разные дефекты, и тексты у них разные.
+    """
+    page = form.page
+
+    def is_answer(response):
+        return any(request.is_answered_by(response) for request in (CREATE_BOOKING, EDIT_BOOKING))
+
+    with page.expect_response(is_answer):
+        form.submit()
+
+    saved, before = saved_bookings(), list(before)
+    known = {booking["id"]: booking for booking in before}
+    for booking in saved:
+        old = known.get(booking["id"])
+        others = [period(other) for other in before if other["id"] != booking["id"]]
+        already = f"уже есть: {'; '.join(others) or 'ничего'}"
+        assert old, f"Сервер создал бронь, а должен был отказать: {period(booking)}; {already}"
+        assert booking == old, (
+            "Сервер изменил бронь, а должен был отказать: "
+            f"было {period(old)}; стало {period(booking)}; {already}\n{old}\n{booking}"
+        )
+    assert saved == before, f"Брони пропали или идут в другом порядке:\n{before}\n{saved}"
+
+
+def period(booking):
+    """Номер, даты, ночи и сумма одной строкой — для текста ошибки."""
+    return (
+        f"номер {booking['roomNumber']}, {booking['checkIn']} – {booking['checkOut']}, "
+        f"ночей {booking['nights']}, сумма {booking['totalPrice']}"
+    )
 
 
 def expect_clear_error(message):

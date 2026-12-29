@@ -147,6 +147,20 @@ def find_by_tag(api, tag):
     return [item for item in api.last_bookings() if tag in item["name"] or tag in item["email"]]
 
 
+def tagged_bookings(api, tag):
+    """Брони с меткой для сверки. Если в списке нет createdAt, оно читается из самой брони.
+
+    Из ответа по id берётся только это поле, остальные сверяются такими, какими пришли в списке.
+    Дефекты сервера api#13 (в списке нет createdAt) и api#1 (по id цена строкой) описаны в
+    docs/development.md. Сам дефект api#13 ловит test_creation_time_is_shown.
+    """
+    bookings = find_by_tag(api, tag)
+    for booking in bookings:
+        if "createdAt" not in booking:
+            booking["createdAt"] = api.created_at(booking["id"])
+    return bookings
+
+
 def tag_with_cleanup(admin_api):
     """Для фикстур с меткой: выдать уникальную метку, а в конце удалить все брони с ней."""
     tag = f"ui-{uuid.uuid4().hex[:10]}"
@@ -218,8 +232,11 @@ def create_booking(save_booking, new_booking):
 
 @pytest.fixture
 def saved_bookings(api_as, booking_tag):
-    """Функция: брони этого теста, которые сейчас есть на сервере."""
-    return lambda: find_by_tag(api_as(ADMIN), booking_tag)
+    """Функция: брони этого теста, которые сейчас есть на сервере.
+
+    saved_bookings(USER) — только те, что видит этот пользователь.
+    """
+    return lambda user=ADMIN: tagged_bookings(api_as(user), booking_tag)
 
 
 @pytest.fixture(scope="session")

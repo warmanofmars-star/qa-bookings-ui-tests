@@ -4,7 +4,12 @@ import pytest
 from playwright.sync_api import expect
 
 from api.bookings_api import can_log_in
-from checks import expect_clear_error, expect_row, expect_status_and_actions
+from checks import (
+    expect_clear_error,
+    expect_row,
+    expect_status_and_actions,
+    submit_for_rejection,
+)
 from config import ADMIN, USER
 from failures import (
     CHANGE_STATUS,
@@ -149,13 +154,11 @@ def test_lost_answer_does_not_create_second_booking(bookings_page, new_booking, 
     [created] = saved_bookings()  # сервер бронь создал, а страница об этом не знает
     first_error = form.error.inner_text()
 
-    with page.expect_response("**/api/bookings"):
-        form.submit()
+    submit_for_rejection(form, saved_bookings, before=[created])
 
     # Номер на эти даты уже занят первой бронью: об этом говорит новая ошибка.
     expect(form.error).not_to_have_text(first_error)
     expect_not_saved(form, data)
-    assert saved_bookings() == [created]
 
     form.cancel()
     bookings_page.refresh()

@@ -7,7 +7,8 @@ the bookings table: search, filters, sorting and pages,
 the rooms section: the list, search for free rooms and booking from a room card,
 the statistics, CSV reports, a change of user in the same tab,
 and what the user sees when the server or the network fails.
-Tests for known defects are marked as `xfailed` and linked to [issues](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues) by a small register.
+The same tests run on two builds of the app, 3.0.0 and 3.1.0-rc.
+Tests for known defects are marked as `xfailed` by a small register. Each one is linked to an issue of [this project](https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues) or, if the cause is on the server, of the [API project](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues).
 The tests create their own bookings and users and delete them afterwards. Reports cannot be deleted, so they stay in the database.
 A parallel run also registers its own test users once and uses them again in the next runs.
 

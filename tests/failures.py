@@ -22,6 +22,10 @@ class ApiRequest(NamedTuple):
     def has_path(self, url):
         return re.fullmatch(self.path, urlsplit(url).path) is not None
 
+    def is_answered_by(self, response):
+        """Это ответ именно на такой запрос: условие для page.expect_response."""
+        return response.request.method == self.method and self.has_path(response.url)
+
 
 # --- Какой запрос ---
 
@@ -32,6 +36,7 @@ LOAD_INFO = ApiRequest("GET", "/api/info")
 LOAD_ROOMS = ApiRequest("GET", "/api/rooms")
 SEARCH_ROOMS = ApiRequest("GET", "/api/rooms/availability")
 LOAD_BOOKINGS = ApiRequest("GET", "/api/bookings")
+LOAD_BOOKING = ApiRequest("GET", "/api/bookings/[^/]+")
 CREATE_BOOKING = ApiRequest("POST", "/api/bookings")
 EDIT_BOOKING = ApiRequest("PUT", "/api/bookings/[^/]+")
 CHANGE_STATUS = ApiRequest("PATCH", "/api/bookings/[^/]+/status")

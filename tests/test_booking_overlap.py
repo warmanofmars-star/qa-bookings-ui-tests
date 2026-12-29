@@ -3,6 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from checks import submit_for_rejection
 from config import OTHER_USER
 from data.builders import shift_date
 
@@ -21,13 +22,13 @@ def test_occupied_dates_are_rejected(bookings_page, new_booking, create_booking,
     )
     form = bookings_page.open_booking_form()
 
-    form.create(data)
+    form.fill(data)
+    submit_for_rejection(form, saved_bookings, before=[other])
 
     expect(form.error).to_contain_text(f"Room {other['roomNumber']} is already booked")
     expect(form.window).to_be_visible()
     for field, value in data.items():
         expect(form.fields[field]).to_have_value(str(value))
-    assert saved_bookings() == [other]
 
 
 def test_check_in_on_check_out_day_is_allowed(

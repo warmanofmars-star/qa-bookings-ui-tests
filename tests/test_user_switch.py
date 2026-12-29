@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 
 from config import OTHER_USER, USER
 from data.builders import free_slot
-from failures import HTTP_500, LOAD_BOOKINGS, LOAD_STATISTICS, broken
+from failures import HTTP_500, LOAD_BOOKING, LOAD_BOOKINGS, LOAD_STATISTICS, broken
 from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
@@ -85,6 +85,33 @@ def test_previous_bookings_are_not_shown_before_response(create_booking, login_p
         log_in(login_page, OTHER_USER)
 
     expect(row.root, "До ответа сервера видна бронь предыдущего пользователя").to_be_hidden()
+
+
+# Строка предыдущего пользователя остаётся на экране из-за ui#11, и кнопку в ней можно нажать.
+@pytest.mark.br("BR-08", "§8")
+def test_edit_in_previous_row_does_not_open_booking(create_booking, login_page):
+    booking = create_booking(USER)
+    page = login_page.page
+    row = BookingsPage(page).row_of(booking["id"])
+    log_in(login_page, USER)
+    expect(row.root).to_be_visible()
+    Header(page).logout()
+    bookings_request = re.compile(r"/api/bookings\?")
+    page.route(bookings_request, never_answer)
+    with page.expect_request(bookings_request):
+        log_in(login_page, OTHER_USER)
+    if not row.edit_button.is_visible():
+        pytest.skip("Строки предыдущего пользователя на экране нет: нажимать нечего")
+
+    with page.expect_response(LOAD_BOOKING.is_answered_by):
+        form = row.edit()
+
+    # Ответ уже показан: открылось окно или появилась ошибка.
+    expect(form.window.or_(ErrorNotification(page).root)).to_be_visible()
+    expect(form.fields["name"], "В окне видна бронь предыдущего пользователя").not_to_have_value(
+        booking["name"]
+    )
+    expect(form.window).to_be_hidden()
 
 
 @pytest.mark.br("BR-08", "BR-10", "§8")

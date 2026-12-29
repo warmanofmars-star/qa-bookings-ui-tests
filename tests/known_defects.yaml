@@ -2,9 +2,9 @@
 # что делать при каждом исходе — docs/development.md.
 #
 # Поля записи, все обязательные:
-#   issue  — номер issue на GitHub;
-#   title  — суть дефекта одной строкой;
-#   url    — ссылка на issue;
+#   issue  — проект и номер issue на GitHub: ui#6 — этот проект, api#6 — qa-bookings-api-tests;
+#   title  — суть дефекта одной строкой, как это видно на экране;
+#   url    — ссылка на этот же issue: другой проект или номер останавливает запуск;
 #   builds — список версий (поле version из GET /api/info), на которых дефект известен.
 #            На других сборках запись не действует;
 #   match  — регулярное выражение или список выражений: достаточно совпадения с одним.
@@ -14,18 +14,18 @@
 #            все параметры теста: test_x. Имя браузера не пишите: test_x[chromium-user]
 #            в записи — это test_x[user]. Иначе запись действует только в этом браузере.
 
-- issue: 6
+- issue: ui#6
   title: Bookings table is empty after deleting the only booking on the last page
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/6
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   match: 'Брони остались, а таблица сообщает, что их нет\nExpected value: .*\nActual value: 1\b'
   tests:
     - tests/test_booking_table.py::test_only_booking_on_last_page_is_deleted
 
-- issue: 8
+- issue: ui#8
   title: Late response to an old room search replaces the new result
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/8
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   match:
     # На экране ровно номера старого поиска: все suite.
     - 'Поздний ответ заменил новый результат\nExpected value: .*\nActual value: \[''№46'', ''№47'', ''№48'', ''№49'', ''№50''\]'
@@ -35,18 +35,18 @@
     - tests/test_rooms.py::test_late_search_response_does_not_replace_newer_one
     - tests/test_rooms.py::test_slow_full_list_does_not_replace_search_result
 
-- issue: 9
+- issue: ui#9
   title: Anonymous visitor cannot see rooms in the web app (§2)
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/9
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   match: 'Без входа нет пункта меню «Номера»\nActual value: None\nError: element\(s\) not found'
   tests:
     - tests/test_rooms.py::test_anonymous_visitor_sees_rooms
 
-- issue: 11
+- issue: ui#11
   title: Data of the previous user stays in the tab after logout (BR-08)
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/11
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   match:
     - 'Виден отчёт предыдущего пользователя\nActual value: visible'
     - 'До ответа сервера видна бронь предыдущего пользователя\nActual value: visible'
@@ -63,57 +63,130 @@
     - tests/test_user_switch.py::test_previous_counter_is_not_shown_after_error
     - tests/test_user_switch.py::test_guest_name_in_search_is_cleared
 
-- issue: 12
+- issue: ui#12
   title: Report stays in "processing" forever after one failed status check
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/12
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   # До этой проверки оба теста убедились, что сервер отвечает и времени на отчёт хватило.
   match: 'expected to have text ''ready''\nActual value:\s+processing\b'
   tests:
     - tests/test_reports.py::test_report_becomes_ready_after_new_login
     - tests/test_reports.py::test_report_becomes_ready_after_failed_check
 
-- issue: 15
+- issue: ui#15
   title: Double click on "Зарегистрироваться" creates two users with the same e-mail
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/15
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   # Два запроса уходят каждый раз, а второй пользователь появляется не всегда: гонка на сервере.
   match: 'Двойной клик отправил запросов на регистрацию: 2\b'
   tests:
     - tests/test_registration.py::test_double_click_creates_one_user
 
-- issue: 16
+- issue: ui#16
   title: Booking window with guest data stays open over the login form after the login expires
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/16
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   # До этой проверки тест убедился, что форма входа уже открыта.
   match: 'Окно брони осталось поверх формы входа\nActual value: visible'
   tests:
     - tests/test_expired_login.py::test_booking_window_is_closed
 
-- issue: 18
+- issue: ui#18
   title: No message when the saved login cannot be checked because of a server or network error
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/18
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   # До этой проверки тест убедился, что приложение открылось.
   match: 'Вход не проверен из-за сбоя, а сообщения об этом нет\nExpected value: ''1''\nActual value: 0\b'
   tests:
     - tests/test_failed_loading.py::test_failed_check_of_saved_login_shows_error
 
-- issue: 19
+- issue: ui#19
   title: '"Новое бронирование" does nothing after one 500 answer of GET /api/info until the page is reloaded'
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/19
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   # Кнопка нажата, окна нет. При обрыве сети окно открывается, поэтому случай один.
   match: 'Сервер отвечает, а окно новой брони не открывается\nActual value: None\nError: element\(s\) not found'
   tests:
     - tests/test_failed_loading.py::test_new_booking_opens_after_failed_info[500]
 
-- issue: 20
+- issue: ui#20
   title: '"Новое бронирование" does nothing and shows no error when the list of rooms cannot be loaded'
   url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/20
-  builds: ["3.0.0"]
+  builds: ["3.0.0", "3.1.0-rc"]
   # До этой проверки тест убедился, что нажатие кнопки отправило GET /api/rooms.
   match: 'Кнопка «Новое бронирование» не открыла окно и не показала ошибку\nExpected value: ''1''\nActual value: 0\b'
   tests:
     - tests/test_failed_loading.py::test_new_booking_without_rooms_shows_error
+
+# --- Дефекты сервера: issue в проекте qa-bookings-api-tests ---
+
+- issue: api#2
+  title: The form of a rejected new booking shows a bare text, wrong fields are not listed or highlighted (BR-11)
+  url: https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/2
+  builds: ["3.1.0-rc"]
+  # Причина отказа названа, но без заголовка и списка полей. До этого тест убедился, что бронь не создана.
+  match: '''Request validation failed''\nActual value: (?!.*•)((name|email|guests|checkIn|checkOut) (is|must|cannot) |Room \d+ accepts at most |A booking can be at most )'
+  tests:
+    # Все параметры, вместе с 0_nights: после исправления api#3 он упадёт уже по этой причине.
+    - tests/test_booking_errors.py::test_invalid_booking_is_rejected
+    - tests/test_booking_errors.py::test_check_in_yesterday_is_rejected
+    - tests/test_booking_errors.py::test_errors_disappear_as_fields_are_fixed
+
+- issue: api#3
+  title: A booking for 0 nights and $0 is saved instead of an error (BR-02)
+  url: https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/3
+  builds: ["3.1.0-rc"]
+  # \1 — выезд в день заезда.
+  match:
+    - 'Сервер создал бронь, а должен был отказать: номер \d+, (\S+) – \1, ночей 0, сумма 0;'
+    - 'Сервер изменил бронь, а должен был отказать: [^;]+; стало номер \d+, (\S+) – \1, ночей 0, сумма 0;'
+  tests:
+    - tests/test_booking_errors.py::test_invalid_booking_is_rejected[0_nights]
+    - tests/test_booking_edit.py::test_invalid_change_is_rejected[0_nights]
+
+- issue: api#10
+  title: A booking for partly occupied dates is saved instead of "Room N is already booked" (BR-04)
+  url: https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/10
+  builds: ["3.1.0-rc"]
+  # \1 — в этом номере на эти дни уже есть бронь другого пользователя.
+  match:
+    - 'Сервер создал бронь, а должен был отказать: номер (\d+), [^;]+, ночей [1-9][^;]*; уже есть: номер \1,'
+    - 'Сервер изменил бронь, а должен был отказать: [^;]+; стало номер (\d+), [^;]+, ночей [1-9][^;]*; уже есть: номер \1,'
+  tests:
+    - tests/test_booking_overlap.py::test_occupied_dates_are_rejected
+    - tests/test_booking_edit.py::test_booking_cannot_be_moved_to_occupied_dates[partly_occupied]
+
+- issue: api#12
+  title: '"Изменить" in a row of the previous user opens the booking with guest data (BR-08)'
+  url: https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/12
+  builds: ["3.1.0-rc"]
+  # \1 — в форме имя гостя из чужой брони.
+  match: 'В окне видна бронь предыдущего пользователя\nExpected value: ''(.+)''\nActual value: \1'
+  tests:
+    - tests/test_user_switch.py::test_edit_in_previous_row_does_not_open_booking
+
+- issue: api#13
+  title: The column "Создано" shows a dash instead of the creation time
+  url: https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/13
+  builds: ["3.1.0-rc"]
+  match: 'В строке нет времени создания брони\nExpected value: .*\nActual value: —'
+  tests:
+    - tests/test_booking_create.py::test_creation_time_is_shown
+
+- issue: api#20
+  title: A deleted booking is still counted in the statistics (BR-09, BR-10)
+  url: https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/20
+  builds: ["3.1.0-rc"]
+  # \1 — на экране ровно те числа, что были до удаления.
+  match: 'Удалённая бронь осталась в статистике\nExpected value: ''(\[.+\])''\nActual value: \1'
+  tests:
+    - tests/test_statistics.py::test_deleted_booking_is_not_counted
+    - tests/test_statistics.py::test_deleted_booking_is_not_counted_for_owner
+
+- issue: api#26
+  title: Login with a malformed e-mail says "Email or password is incorrect" and does not name the e-mail field
+  url: https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/26
+  builds: ["3.0.0", "3.1.0-rc"]
+  match: 'В ошибке входа не сказано, что e-mail неверный\nExpected value: .*\nActual value: Email or password is incorrect'
+  tests:
+    - tests/test_login.py::test_wrong_email_format_is_named_in_error

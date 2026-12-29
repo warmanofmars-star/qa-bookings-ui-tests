@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
-from checks import expect_rejected, expect_row, money
+from checks import expect_rejected, expect_row, money, submit_for_rejection
 from config import OTHER_USER, USER
 from data.builders import free_slot, nights_between, own_rooms, shift_date
 from data.rooms import ALL_ROOMS, DELUXE, STANDARD, SUITE, expected_price
@@ -164,10 +164,9 @@ def test_invalid_change_is_rejected(
     form = open_bookings(USER).row_of(booking["id"]).edit()
 
     form.fill(changes)
-    form.submit()
+    submit_for_rejection(form, saved_bookings, before=[booking])
 
     expect_rejected(form, {**form_data(booking), **changes}, [field])
-    assert saved_bookings() == [booking]
 
 
 @pytest.mark.br("BR-02", "BR-11")
@@ -185,10 +184,9 @@ def test_check_in_cannot_be_moved_to_yesterday(
     form = open_bookings(USER).row_of(booking["id"]).edit()
 
     form.fill(changes)
-    form.submit()
+    submit_for_rejection(form, saved_bookings, before=[booking])
 
     expect_rejected(form, {**form_data(booking), **changes}, ["checkIn"])
-    assert saved_bookings() == [booking]
 
 
 @pytest.mark.br("BR-03", "BR-11")
@@ -199,28 +197,34 @@ def test_guests_must_fit_new_room(open_bookings, create_booking, saved_bookings,
     form = open_bookings(USER).row_of(booking["id"]).edit()
 
     form.fill(changes)
-    form.submit()
+    submit_for_rejection(form, saved_bookings, before=[booking])
 
     expect_rejected(form, {**form_data(booking), **changes}, ["guests"])
-    assert saved_bookings() == [booking]
 
 
 @pytest.mark.br("BR-04", "BR-11")
-def test_booking_cannot_be_moved_to_occupied_dates(open_bookings, create_booking, saved_bookings):
+@pytest.mark.parametrize("shift", [0, 1], ids=["same_dates", "partly_occupied"])
+def test_booking_cannot_be_moved_to_occupied_dates(
+    open_bookings, create_booking, saved_bookings, shift
+):
     other = create_booking(OTHER_USER)
     booking = create_booking(USER)
-    changes = {field: other[field] for field in ("roomNumber", "checkIn", "checkOut")}
+    # shift=1: заезд на второй день чужой брони, выезд на день позже неё.
+    changes = {
+        "roomNumber": other["roomNumber"],
+        "checkIn": shift_date(other["checkIn"], shift),
+        "checkOut": shift_date(other["checkOut"], shift),
+    }
     form = open_bookings(USER).row_of(booking["id"]).edit()
 
     form.fill(changes)
-    form.submit()
+    # Новые брони идут первыми.
+    submit_for_rejection(form, saved_bookings, before=[booking, other])
 
     expect(form.error).to_contain_text(f"Room {other['roomNumber']} is already booked")
     expect(form.window).to_be_visible()
     for field, value in {**form_data(booking), **changes}.items():
         expect(form.fields[field]).to_have_value(str(value))
-    # Новые брони идут первыми.
-    assert saved_bookings() == [booking, other]
 
 
 # Требований к самому окну нет: ожидания заданы в постановке задачи.

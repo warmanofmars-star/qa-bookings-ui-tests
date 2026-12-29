@@ -1,5 +1,7 @@
 """Успешное создание брони через форму: значения на границах, которые должны проходить."""
 
+from datetime import datetime
+
 import pytest
 from playwright.sync_api import expect
 
@@ -19,7 +21,7 @@ from pages.notification import SuccessNotification
     "page_fixture,user", [("user_page", USER), ("admin_page", ADMIN)], ids=["user", "admin"]
 )
 def test_created_booking_is_shown(
-    request, new_booking, saved_bookings, api_as, booking_tag, page_fixture, user
+    request, new_booking, saved_bookings, booking_tag, page_fixture, user
 ):
     data = new_booking(free_slot(nights=3, room=33), guests=2)
     page = request.getfixturevalue(page_fixture)
@@ -42,7 +44,22 @@ def test_created_booking_is_shown(
     # На сервере то же самое, и бронь видна её создателю.
     [saved] = saved_bookings()
     assert saved.items() >= {**data, "nights": 3, "totalPrice": total, "status": "pending"}.items()
-    assert saved in api_as(user).last_bookings()
+    assert saved in saved_bookings(user)
+
+
+# Часовой пояс браузера — UTC, поэтому тест не зависит от того, в каком поясе показывать время
+# (docs/COVERAGE.md, вопрос 21). Время берётся из ответа сервера на создание брони.
+@pytest.mark.br("§4")
+@pytest.mark.browser_context_args(timezone_id="UTC")
+def test_creation_time_is_shown(open_bookings, create_booking):
+    booking = create_booking(USER)
+    created = datetime.fromisoformat(booking["createdAt"])
+
+    row = open_bookings(USER).row_of(booking["id"])
+
+    expect(row.created, "В строке нет времени создания брони").to_have_text(
+        f"{created:%d.%m.%Y, %H:%M}"
+    )
 
 
 @pytest.mark.parametrize(

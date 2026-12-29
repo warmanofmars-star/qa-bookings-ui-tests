@@ -54,6 +54,18 @@ def expect_values(statistics, expected):
     expect(statistics.values).to_have_text([str(texts[name]) for name in VALUES])
 
 
+def expect_deleted_not_counted(statistics, before, with_booking):
+    """После удаления брони числа вернулись к прежним.
+
+    Сначала отдельная проверка с понятным текстом: на экране уже не те числа, что были с бронью.
+    """
+    texts = {**with_booking, "revenue": money(with_booking["revenue"])}
+    expect(statistics.values, "Удалённая бронь осталась в статистике").not_to_have_text(
+        [str(texts[name]) for name in VALUES]
+    )
+    expect_values(statistics, before)
+
+
 @pytest.mark.br("BR-08")
 @pytest.mark.parametrize(
     "user,scope",
@@ -121,7 +133,8 @@ def test_deleted_booking_is_not_counted(open_statistics, create_booking):
     booking = create_booking(USER, "confirmed", free_slot(nights=3, room=35))
     statistics.refresh()
     revenue = expected_price(35, nights=3)
-    expect_values(statistics, changed(before, total=1, confirmed=1, deluxe=1, revenue=revenue))
+    with_booking = changed(before, total=1, confirmed=1, deluxe=1, revenue=revenue)
+    expect_values(statistics, with_booking)
     header = Header(statistics.page)
     header.open_section("Бронирования")
     row = BookingsPage(statistics.page).row_of(booking["id"])
@@ -130,7 +143,24 @@ def test_deleted_booking_is_not_counted(open_statistics, create_booking):
     expect(row.root).to_have_count(0)
     header.open_section("Статистика")
 
-    expect_values(statistics, before)
+    expect_deleted_not_counted(statistics, before, with_booking)
+
+
+# Без serial: брони USER создаёт только свой процесс.
+@pytest.mark.br("BR-09")
+def test_deleted_booking_is_not_counted_for_owner(open_statistics, create_booking, api_as):
+    statistics = open_statistics(USER)
+    before = read_values(statistics)
+    booking = create_booking(USER, "confirmed", free_slot(nights=3, room=35))
+    statistics.refresh()
+    revenue = expected_price(35, nights=3)
+    with_booking = changed(before, total=1, confirmed=1, deluxe=1, revenue=revenue)
+    expect_values(statistics, with_booking)
+    api_as(ADMIN).delete(booking["id"])
+
+    statistics.refresh()
+
+    expect_deleted_not_counted(statistics, before, with_booking)
 
 
 # serial: числа ADMIN до и после сравниваются точно, а брони других процессов их меняют.

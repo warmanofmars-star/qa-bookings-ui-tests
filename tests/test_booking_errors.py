@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
-from checks import expect_field_errors, expect_rejected
+from checks import expect_field_errors, expect_rejected, submit_for_rejection
 from config import USER
 from data.builders import free_slot, own_rooms, shift_date
 from data.rooms import DELUXE, STANDARD, SUITE
@@ -60,10 +60,10 @@ def test_invalid_booking_is_rejected(
     data = new_booking(free_slot(**slot), **changes)
     form = bookings_page.open_booking_form()
 
-    form.create(data)
+    form.fill(data)
+    submit_for_rejection(form, saved_bookings)
 
     expect_rejected(form, data, fields)
-    assert saved_bookings() == []
 
 
 @pytest.mark.br("BR-02", "BR-11")
@@ -79,10 +79,10 @@ def test_check_in_yesterday_is_rejected(bookings_page, new_booking, saved_bookin
     )
     form = bookings_page.open_booking_form()
 
-    form.create(data)
+    form.fill(data)
+    submit_for_rejection(form, saved_bookings)
 
     expect_rejected(form, data, ["checkIn"])
-    assert saved_bookings() == []
 
 
 @pytest.mark.br("BR-11", "§4")
@@ -91,14 +91,15 @@ def test_errors_disappear_as_fields_are_fixed(bookings_page, new_booking, saved_
     # Метка остаётся в email: уборка найдёт бронь, даже если форма её создаст.
     bad = {**good, "name": "N", "email": good["email"].replace("@", " ")}
     form = bookings_page.open_booking_form()
-    form.create(bad)
+    form.fill(bad)
+    submit_for_rejection(form, saved_bookings)
     expect_rejected(form, bad, ["name", "email"])
 
-    form.create({"name": good["name"]})
+    form.fill({"name": good["name"]})
+    submit_for_rejection(form, saved_bookings)
 
     expect_field_errors(form, ["email"])
     expect(form.error).not_to_contain_text("name:")
-    assert saved_bookings() == []
 
     form.create({"email": good["email"]})
 

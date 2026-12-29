@@ -26,6 +26,12 @@ from config import BASE_URL
 
 REGISTRY_FILE = Path(__file__).resolve().parent / "known_defects.yaml"
 FIELDS = ("issue", "title", "url", "builds", "match", "tests")
+# Номера issue у проектов совпадают: ui#6 и api#6 — разные дефекты. Поэтому номер — с проектом.
+PROJECTS = {
+    "ui": "https://github.com/warmanofmars-star/qa-bookings-ui-tests",
+    "api": "https://github.com/warmanofmars-star/qa-bookings-api-tests",
+}
+ISSUE = re.compile(rf"({'|'.join(PROJECTS)})#([1-9][0-9]*)")
 # Цвета терминала: Playwright и pytest добавляют их в текст ошибки.
 ANSI_COLORS = re.compile(r"\x1b\[[0-9;]*m")
 # С этими параметрами pytest собирает или запускает не все тесты.
@@ -48,7 +54,7 @@ class KnownDefectsWarning(pytest.PytestWarning):
 class Defect:
     """Одна запись реестра."""
 
-    issue: int
+    issue: str  # проект и номер: ui#6, api#6
     title: str
     url: str
     builds: tuple
@@ -79,21 +85,36 @@ def read_entry(entry, where):
     missing = [field for field in FIELDS if field not in entry]
     if missing:
         raise pytest.UsageError(f"{where}: missing fields {missing}")
-    where = f"{where} (#{entry['issue']})"
+    issue = entry["issue"]
+    url = issue_url(issue, where)
+    where = f"{where} ({issue})"
     unknown = [field for field in entry if field not in FIELDS]
     if unknown:
         raise pytest.UsageError(f"{where}: unknown fields {unknown}")
+    if entry["url"] != url:
+        raise pytest.UsageError(f"{where}: url must be {url}, got {entry['url']}")
 
     match = entry["match"]
     patterns = text_list([match] if isinstance(match, str) else match, "match", where)
     return Defect(
-        issue=entry["issue"],
+        issue=issue,
         title=entry["title"],
-        url=entry["url"],
+        url=url,
         builds=text_list(entry["builds"], "builds", where),
         match=tuple(compile_pattern(pattern, where) for pattern in patterns),
         tests=text_list(entry["tests"], "tests", where),
     )
+
+
+def issue_url(issue, where):
+    """Адрес issue по номеру с проектом: ui#6 → …/qa-bookings-ui-tests/issues/6."""
+    found = ISSUE.fullmatch(issue) if isinstance(issue, str) else None
+    if not found:
+        raise pytest.UsageError(
+            f"{where}: issue must be a project and a number, like ui#6 or api#6, got {issue!r}"
+        )
+    project, number = found.groups()
+    return f"{PROJECTS[project]}/issues/{number}"
 
 
 def text_list(value, field, where):
@@ -187,7 +208,7 @@ class KnownDefectsPlugin:
                 if test not in self.collected:
                     warnings.warn(
                         KnownDefectsWarning(
-                            f"{REGISTRY_FILE.name}: {test} (#{defect.issue}) is not among "
+                            f"{REGISTRY_FILE.name}: {test} ({defect.issue}) is not among "
                             "collected tests — renamed or removed? Update the registry."
                         ),
                         stacklevel=1,
@@ -221,7 +242,7 @@ class KnownDefectsPlugin:
         """Изменить исход теста, для которого есть действующие записи."""
         if report.passed:
             message = "\n".join(
-                f"#{d.issue} looks fixed on {self.version}: test passed — "
+                f"{d.issue} looks fixed on {self.version}: test passed — "
                 f"close the issue and remove the entry from {REGISTRY_FILE.name} ({d.url})"
                 for d in defects
             )
@@ -236,13 +257,13 @@ class KnownDefectsPlugin:
         if known:
             report.outcome = "skipped"
             report.wasxfail = "; ".join(
-                f"known defect #{d.issue}: {d.title} ({d.url})" for d in known
+                f"known defect {d.issue}: {d.title} ({d.url})" for d in known
             )
             self.note(known, "xfailed", report)
             return
 
         message = "\n".join(
-            f"expected known defect #{d.issue}, but the failure is different — investigate\n"
+            f"expected known defect {d.issue}, but the failure is different — investigate\n"
             + "\n".join(f"  expected match: {pattern.pattern}" for pattern in d.match)
             for d in defects
         )
@@ -276,11 +297,11 @@ class KnownDefectsPlugin:
         if not active:
             terminalreporter.write_line("no entries for this build, registry not applied")
             return
-        terminalreporter.write_line("issue  xfailed  different  fixed  title")
+        terminalreporter.write_line("issue    xfailed  different  fixed  title")
         for defect in active:
             counts = self.counts[defect]
             terminalreporter.write_line(
-                f"{f'#{defect.issue}':<5}  {counts['xfailed']:>7}  {counts['different']:>9}  "
+                f"{defect.issue:<7}  {counts['xfailed']:>7}  {counts['different']:>9}  "
                 f"{counts['fixed']:>5}  {defect.title}"
             )
         for line in self.attention:

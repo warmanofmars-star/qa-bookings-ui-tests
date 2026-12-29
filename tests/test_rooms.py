@@ -9,7 +9,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from checks import expect_row, money, screen_date
+from checks import expect_row, money, screen_date, submit_for_rejection
 from config import OTHER_USER, USER
 from data.builders import free_slot, free_slots, nights_between, shift_date
 from data.rooms import ALL_ROOMS, DELUXE, STANDARD, SUITE, category_of, expected_price
@@ -447,7 +447,7 @@ def test_room_taken_after_search_cannot_be_booked(
     other = create_booking(OTHER_USER, slot={**dates_of(data), "roomNumber": data["roomNumber"]})
 
     form = rooms_page.card_of(data["roomNumber"]).book()
-    form.create({"name": data["name"], "email": data["email"]})
+    form.fill({"name": data["name"], "email": data["email"]})
+    submit_for_rejection(form, saved_bookings, before=[other])
 
     expect(form.error).to_contain_text(f"Room {data['roomNumber']} is already booked")
-    assert saved_bookings() == [other]

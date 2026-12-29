@@ -1,0 +1,111 @@
+# Чистый стенд и тесты для CI. Запускать через ci/run.sh: он задаёт имя проекта и убирает за собой.
+#
+# Рабочие стенды (env/compose.yaml) не нужны и не затрагиваются: своя сеть, данные только в памяти.
+# Портов хоста и container_name нет, поэтому проекты не мешают друг другу.
+# У каждой сборки свои приложение, MongoDB и база.
+
+x-api: &api
+  init: true
+  # Образ приватный: его загружают заранее, сам Compose скачивать не должен.
+  pull_policy: never
+  networks: [stand]
+  cpuset: ${CI_CPUSET:-}
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ready > /dev/null || exit 1"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 10s
+
+x-api-env: &api-env
+  ENABLE_TEST_API: "true"
+  TEST_API_KEY: qa-reset-key
+
+x-mongo: &mongo
+  image: mongo:7
+  networks: [stand]
+  cpuset: ${CI_CPUSET:-}
+  # Обе папки в образе объявлены как VOLUME: без tmpfs Docker создал бы безымянные тома.
+  tmpfs: [/data/db, /data/configdb]
+  healthcheck:
+    test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 10s
+
+x-tests: &tests
+  image: ${TESTS_CI_IMAGE:-qa-bookings-ui-tests-ci:latest}
+  build:
+    context: .
+    # По этой метке ci/run.sh down находит старые версии своего образа.
+    labels:
+      ru.qa-bookings.ci-image: qa-bookings-ui-tests
+  init: true
+  # shm_size не нужен: Playwright запускает Chromium с --disable-dev-shm-usage,
+  # и общая память берётся из /tmp, а не из /dev/shm, где по умолчанию 64 МБ.
+  # Замер на числе ядер раннера: CI_CPUSET=0-3. Пусто — без ограничения.
+  cpuset: ${CI_CPUSET:-}
+
+# Сеть у тестов общая с приложением, поэтому адрес — localhost, как у пользователя.
+# http://api:3000 для браузера небезопасный контекст (docs/development.md, «CI-прогон локально»).
+x-tests-env: &tests-env
+  BASE_URL: http://localhost:3000
+  TEST_PROCESSES: ${TEST_PROCESSES:-3}
+  # Пояс и язык заданы явно, чтобы прогон не зависел от машины.
+  TZ: UTC
+  LANG: C.UTF-8
+
+services:
+  api-stable:
+    <<: *api
+    image: ${STAND_IMAGE:-qa-bookings-advanced:3.0.0}
+    environment:
+      <<: *api-env
+      MONGO_URL: mongodb://mongo-stable:27017/qa_bookings_ui_ci
+    depends_on:
+      mongo-stable:
+        condition: service_healthy
+
+  mongo-stable:
+    <<: *mongo
+
+  tests-stable:
+    <<: *tests
+    network_mode: service:api-stable
+    environment:
+      <<: *tests-env
+      MONGO_URL: mongodb://mongo-stable:27017
+      MONGO_DB: qa_bookings_ui_ci
+    depends_on:
+      api-stable:
+        condition: service_healthy
+
+  api-rc:
+    <<: *api
+    image: ${STAND_RC_IMAGE:-qa-bookings-advanced:3.1.0-rc}
+    environment:
+      <<: *api-env
+      MONGO_URL: mongodb://mongo-rc:27017/qa_bookings_ui_ci_rc
+    depends_on:
+      mongo-rc:
+        condition: service_healthy
+
+  mongo-rc:
+    <<: *mongo
+
+  tests-rc:
+    <<: *tests
+    network_mode: service:api-rc
+    environment:
+      <<: *tests-env
+      MONGO_URL: mongodb://mongo-rc:27017
+      MONGO_DB: qa_bookings_ui_ci_rc
+    depends_on:
+      api-rc:
+        condition: service_healthy
+
+networks:
+  # Без выхода в интернет: ни тестам, ни приложению он не нужен.
+  stand:
+    internal: true

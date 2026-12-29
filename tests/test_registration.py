@@ -211,6 +211,9 @@ def test_second_click_while_waiting_creates_one_user(registration_page, new_user
     registration_page.submit()
 
     expect_registered(page)
+    # Дождаться ответа и на второй запрос: он мог создать ещё одного пользователя,
+    # а незаконченный запрос после теста сорвал бы следующий.
+    page.unroute_all(behavior="wait")
     assert users_db.count(user["email"]) == 1
 
 

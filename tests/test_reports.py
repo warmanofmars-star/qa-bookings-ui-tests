@@ -8,10 +8,13 @@ import pytest
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
 
+from checks import expect_clear_error
 from config import ADMIN, OTHER_USER, USER
 from data.builders import free_slot
 from data.report_csv import HEADER, expected_csv_row, read_report
+from failures import CHECK_REPORT, DOWNLOAD_REPORT, HTTP_500, ORDER_REPORT, broken
 from pages.header import Header
+from pages.notification import ErrorNotification, SuccessNotification
 from pages.reports_page import ReportsPage
 
 pytestmark = pytest.mark.br("§7")
@@ -32,8 +35,8 @@ def open_reports(open_bookings):
     return open_as
 
 
-def expect_ready(report):
-    expect(report.status).to_have_text("ready", timeout=REPORT_READY_TIMEOUT)
+def expect_ready(report, message=None):
+    expect(report.status, message).to_have_text("ready", timeout=REPORT_READY_TIMEOUT)
     expect(report.download_button).to_be_visible()
 
 
@@ -192,4 +195,56 @@ def test_report_becomes_ready_after_new_login(login_page):
     expect(header.user_name).to_have_text(USER["name"])
     header.open_section("Отчёты")
 
+    expect_ready(report)
+
+
+# --- Сбой сервера ---
+
+
+@pytest.mark.br("BR-11")
+def test_report_can_be_ordered_after_error(open_reports):
+    reports = open_reports(USER)
+    page = reports.page
+
+    with broken(page, ORDER_REPORT, HTTP_500):
+        reports.create_button.click()
+        expect_clear_error(ErrorNotification(page).root)
+    expect(SuccessNotification(page).root).to_have_count(0)
+    expect(reports.rows).to_have_count(0)
+
+    report = reports.create()
+
+    expect_ready(report)
+    expect(reports.rows).to_have_count(1)
+
+
+@pytest.mark.br("BR-11")
+def test_report_can_be_downloaded_after_error(open_reports, create_booking):
+    booking = create_booking(USER)
+    reports = open_reports(USER)
+    page = reports.page
+    report = reports.create()
+    expect_ready(report)
+    files = []
+    page.on("download", files.append)
+
+    with broken(page, DOWNLOAD_REPORT, HTTP_500):
+        report.download_button.click()
+        expect_clear_error(ErrorNotification(page).root)
+    assert files == [], "Вместо отчёта скачан ответ с ошибкой"
+
+    assert ids(download_rows(report)).count(booking["id"]) == 1
+
+
+@pytest.mark.br("BR-11")
+def test_report_becomes_ready_after_failed_check(open_reports):
+    reports = open_reports(USER)
+
+    with broken(reports.page, CHECK_REPORT, HTTP_500, times=1):
+        report = reports.create()
+        expect(ErrorNotification(reports.page).root).to_be_visible()
+
+    # Отчёт, заказанный позже, готов — значит, сервер снова отвечает и времени хватило.
+    # Свой текст: задержка этого отчёта — не дефект #12.
+    expect_ready(reports.create(), "Контрольный отчёт не готов")
     expect_ready(report)

@@ -16,3 +16,7 @@ class ErrorNotification:
         # HTTP-статус и код ошибки: «404 NOT_FOUND».
         self.code = self.root.get_by_test_id("toast-code")
         self.text = self.root.get_by_test_id("toast-text")
+        self.close_button = self.root.get_by_role("button")
+
+    def close(self):
+        self.close_button.click()

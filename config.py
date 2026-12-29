@@ -2,8 +2,20 @@
 
 import os
 
-# Другой адрес задаётся переменной окружения BASE_URL.
-BASE_URL = os.getenv("BASE_URL", "http://localhost:8091")
+# Стенды: адрес приложения, адрес и имя базы. Порты и базы — те же, что в env/.
+STANDS = {
+    "main": ("http://localhost:8091", "mongodb://localhost:27028", "qa_bookings_ui"),
+    "rc": ("http://localhost:8092", "mongodb://localhost:27029", "qa_bookings_ui_rc"),
+}
+# Стенд выбирает переменная окружения STAND, без неё — основной.
+STAND = os.getenv("STAND") or "main"
+if STAND not in STANDS:
+    # Не исключение pytest: config читает и скрипт pre-push, у которого pytest нет.
+    raise SystemExit(f"STAND={STAND}: такого стенда нет. Возможные значения: {', '.join(STANDS)}")
+_base_url, _mongo_url, _mongo_db = STANDS[STAND]
+
+# BASE_URL, MONGO_URL и MONGO_DB важнее, чем STAND.
+BASE_URL = os.getenv("BASE_URL", _base_url)
 
 # Параллельный запуск (pytest-xdist): имя процесса — gw0, gw1…, без -n — пустая строка.
 WORKER = os.getenv("PYTEST_XDIST_WORKER", "")
@@ -26,5 +38,5 @@ OTHER_USER = own_user("mark", "Mark123!", "Mark Cohen")
 ADMIN = {"email": "admin@qabookings.test", "password": "Admin123!", "name": "Hotel Admin"}
 
 # База стенда нужна только для уборки пользователей, которых создал тест (db/users_db.py).
-MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27028")
-MONGO_DB = os.getenv("MONGO_DB", "qa_bookings_ui")
+MONGO_URL = os.getenv("MONGO_URL", _mongo_url)
+MONGO_DB = os.getenv("MONGO_DB", _mongo_db)

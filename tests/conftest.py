@@ -18,6 +18,11 @@ from pages.login_page import LoginPage
 pytest_plugins = ["known_defects", "parallel_run"]
 
 
+def pytest_report_header():
+    """В начале прогона видно, какой стенд проверяется."""
+    return f"stand: {BASE_URL}, database {MONGO_DB}"
+
+
 @pytest.fixture(scope="session")
 def base_url():
     """pytest-playwright берёт отсюда адрес: page.goto("/") открывает приложение."""

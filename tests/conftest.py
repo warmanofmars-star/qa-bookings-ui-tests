@@ -14,8 +14,8 @@ from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
 
-# Реестр известных дефектов (tests/known_defects.yaml) и параллельный запуск.
-pytest_plugins = ["known_defects", "parallel_run"]
+# Реестр известных дефектов (tests/known_defects.yaml), параллельный запуск и отчёт Allure.
+pytest_plugins = ["known_defects", "parallel_run", "allure_report"]
 
 
 def pytest_report_header():
@@ -71,11 +71,13 @@ def log_in_and_get_state(browser, context_args, user):
 # Состояние хранится в памяти: токен не должен попасть в файл.
 @pytest.fixture(scope="session")
 def user_state(browser, browser_context_args):
+    """Готовый вход обычного пользователя."""
     return log_in_and_get_state(browser, browser_context_args, USER)
 
 
 @pytest.fixture(scope="session")
 def admin_state(browser, browser_context_args):
+    """Готовый вход администратора."""
     return log_in_and_get_state(browser, browser_context_args, ADMIN)
 
 

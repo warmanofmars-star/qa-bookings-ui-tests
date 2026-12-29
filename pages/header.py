@@ -2,6 +2,8 @@
 
 from playwright.sync_api import Page
 
+from pages.step import step
+
 
 class Header:
     def __init__(self, page: Page):
@@ -20,8 +22,10 @@ class Header:
         self.user_role = page.get_by_test_id("user-role")
         self.logout_button = page.get_by_role("button", name="Выйти")
 
+    @step("Открыть раздел «{name}»")
     def open_section(self, name: str):
         self.menu_items.filter(has_text=name).click()
 
+    @step("Выйти из приложения")
     def logout(self):
         self.logout_button.click()

@@ -1,5 +1,6 @@
 # UI-тесты на своём чистом стенде (compose.ci.yaml). Вся логика — в ci/run.sh.
-# Две независимые job: 3.0.0 (gate) и 3.1.0-rc.
+# Две независимые job: 3.0.0 (gate) и 3.1.0-rc. После них — общий отчёт Allure:
+# артефакт прогона, а на main ещё и живой сайт на GitHub Pages.
 # Образы стенда — приватный пакет ghcr.io, вход токеном из секрета GHCR_READ_TOKEN.
 # PR из форка секретов не получает, поэтому обе job для него пропускаются.
 # Секрет, digest и частые ошибки: docs/github-actions.md.
@@ -29,6 +30,10 @@ env:
   STAND_IMAGE: ghcr.io/warmanofmars-star/qa-bookings-advanced@sha256:a503c990d510629f1e4be64f5d411f5598171c1b38c6d52c14197a4828f0a6fa
   # 3.1.0-rc
   STAND_RC_IMAGE: ghcr.io/warmanofmars-star/qa-bookings-advanced@sha256:87d705b0cbfb80f9a7bb6c00ecc17fc1de0937e511a443d31aeaa1e8e229e9e0
+  # Меняются вместе: номер — https://github.com/allure-framework/allure2/releases, сумма —
+  # https://repo1.maven.org/maven2/io/qameta/allure/allure-commandline/<версия>/allure-commandline-<версия>.zip.sha256
+  ALLURE_VERSION: 2.46.2
+  ALLURE_SHA256: 43da085ce226c239c886d2818e4eec7be2a9a09ac0f3f42a6b092cdb27be696e
 
 jobs:
   ui-tests:
@@ -48,6 +53,14 @@ jobs:
             suite: stable
           - name: 3.1.0-rc
             suite: rc
+    # У каждой сборки свои выходы: одинаковые job матрицы затирали бы друг другу.
+    # allure_*: 0 — чисто, 1 — секреты, 2 — не проверено, 3 — результатов нет.
+    # tests_*: 0 — прошли, 1 — есть упавшие, 2 — сбой инфраструктуры.
+    outputs:
+      allure_stable: ${{ steps.allure.outputs.allure_stable }}
+      allure_rc: ${{ steps.allure.outputs.allure_rc }}
+      tests_stable: ${{ steps.tests.outputs.tests_stable }}
+      tests_rc: ${{ steps.tests.outputs.tests_rc }}
     env:
       # Префикс qaui-ci- требует ci/run.sh.
       COMPOSE_PROJECT_NAME: qaui-ci-gha-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
@@ -99,6 +112,9 @@ jobs:
         id: cached_build
         continue-on-error: true
         uses: docker/build-push-action@v7
+        env: &no-build-record
+          # Иначе каждый прогон получает лишний артефакт .dockerbuild.
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
         with:
           context: .
           load: true
@@ -109,7 +125,7 @@ jobs:
       # Кэш или сборщик подвели — обычная сборка с повторами.
       - name: Сборка образа тестов без кэша (запасной путь)
         if: ${{ steps.cached_build.outcome != 'success' }}
-        run: |
+        run: &build-without-cache |
           sh ci/run.sh build || {
             echo "::error title=Сбой инфраструктуры::образ тестов не собрался"
             exit 2
@@ -121,6 +137,7 @@ jobs:
           code=0
           sh ci/run.sh "$SUITE" || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "tests_$SUITE=$code" >> "$GITHUB_OUTPUT"
           case $code in
             0) ;;
             1) echo "::error title=Упавшие тесты::$BUILD_NAME: есть упавшие тесты, см. сводку и скриншоты" ;;
@@ -150,9 +167,308 @@ jobs:
           # Повторный запуск job заменяет артефакт прошлой попытки.
           overwrite: true
 
+      # До загрузки: результаты с секретом не должны стать артефактом даже на день.
+      - name: Проверка результатов Allure на секреты
+        id: allure
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          sh ci/run.sh report || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "allure_$SUITE=$code" >> "$GITHUB_OUTPUT"
+          case $code in
+            0) ;;
+            1) echo "::error title=Секреты в результатах Allure::$BUILD_NAME: результаты не загружены, отчёта не будет" ;;
+            3) echo "::warning title=Allure::$BUILD_NAME: результатов Allure нет"; exit 0 ;;
+            *) echo "::error title=Allure::$BUILD_NAME: проверка на секреты не выполнена (код $code), отчёта не будет" ;;
+          esac
+          exit "$code"
+
+      # Ровно та папка, которую проверил шаг выше. Нужна только job allure-report.
+      - name: Проверенные результаты Allure в артефакт (1 день)
+        if: ${{ !cancelled() && steps.allure.outputs.code == '0' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-${{ matrix.suite }}
+          path: reports/allure-results
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
       # Сбой уборки — только предупреждение: раннер одноразовый.
       - name: Уборка
         if: ${{ always() }}
         run: |
           sh ci/run.sh down || echo "::warning title=Уборка::ci/run.sh down завершился с ошибкой"
           docker logout ghcr.io
+
+  # Общий отчёт обеих сборок. Собирается и при упавших тестах, но не для PR из форка.
+  allure-report:
+    name: Allure report
+    needs: ui-tests
+    if: ${{ !cancelled() && needs.ui-tests.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      pages: ${{ steps.check.outputs.pages }}
+    env:
+      COMPOSE_PROJECT_NAME: qaui-ci-gha-${{ github.run_id }}-${{ github.run_attempt }}-report
+      CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      REPORT_NAME: "QA Bookings: UI-тесты 3.0.0 и 3.1.0-rc"
+      STABLE_CODE: ${{ needs.ui-tests.outputs.allure_stable }}
+      RC_CODE: ${{ needs.ui-tests.outputs.allure_rc }}
+      STABLE_TESTS: ${{ needs.ui-tests.outputs.tests_stable }}
+      RC_TESTS: ${{ needs.ui-tests.outputs.tests_rc }}
+    steps:
+      # Секреты или сбой проверки хотя бы в одной сборке — отчёта нет, job красная.
+      - name: Итоги проверки в job тестов
+        id: check
+        run: |
+          echo "коды проверки: stable=${STABLE_CODE:-нет}, rc=${RC_CODE:-нет}"
+          for code in "$STABLE_CODE" "$RC_CODE"; do
+            case $code in
+              ''|0|3) ;;
+              *)
+                echo "::error title=Allure::отчёта нет: в результатах найдены секреты или проверка не выполнена, см. job тестов"
+                exit 1
+                ;;
+            esac
+          done
+          if [ "$STABLE_CODE" = 0 ] || [ "$RC_CODE" = 0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Allure::результатов Allure нет, отчёт не собирается"
+            echo "Отчёта Allure нет: тесты не дали результатов." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # На сайт — только полный отчёт с main. Код тестов 2 — сбой: результаты могут быть, но не все.
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            case "$STABLE_CODE$RC_CODE:$STABLE_TESTS:$RC_TESTS" in
+              00:[01]:[01]) echo "pages=true" >> "$GITHUB_OUTPUT" ;;
+              *)
+                echo "::warning title=GitHub Pages::нет полных результатов обеих сборок, на сайте остаётся прошлый отчёт"
+                echo "Живой отчёт не обновлён: нет полных результатов обеих сборок." >> "$GITHUB_STEP_SUMMARY"
+                ;;
+            esac
+          fi
+
+      - uses: actions/checkout@v7
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        with:
+          persist-credentials: false
+
+      - name: Результаты 3.0.0
+        if: ${{ steps.check.outputs.ready == 'true' && env.STABLE_CODE == '0' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: allure-results-stable
+          path: reports/allure-results-stable
+
+      - name: Результаты 3.1.0-rc
+        if: ${{ steps.check.outputs.ready == 'true' && env.RC_CODE == '0' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: allure-results-rc
+          path: reports/allure-results-rc
+
+      # Проверка идёт в образе тестов. Кэш уже заполнили job тестов, здесь он только читается.
+      - uses: docker/setup-buildx-action@v4
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        continue-on-error: true
+
+      - name: Образ тестов из кэша
+        id: cached_build
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        continue-on-error: true
+        uses: docker/build-push-action@v7
+        env: *no-build-record
+        with:
+          context: .
+          load: true
+          tags: qa-bookings-ui-tests-ci:latest
+          cache-from: type=gha,scope=ui-tests-image
+
+      - name: Образ тестов без кэша (запасной путь)
+        if: ${{ steps.check.outputs.ready == 'true' && steps.cached_build.outcome != 'success' }}
+        run: *build-without-cache
+
+      - name: Объединение и проверка на секреты (ci/run.sh report)
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        run: |
+          code=0
+          sh ci/run.sh report || code=$?
+          case $code in
+            0) ;;
+            1) echo "::error title=Секреты в результатах Allure::отчёт не собран" ;;
+            *) echo "::error title=Allure::результаты не подготовлены (код $code), отчёт не собран" ;;
+          esac
+          exit "$code"
+
+      # Ровно та папка, которую проверил шаг выше. Нужна только job publish-report.
+      - name: Проверенные результаты для Pages в артефакт (1 день)
+        if: ${{ steps.check.outputs.pages == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-checked
+          path: reports/allure-results
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+      # Тот же скрипт повторяет publish-report (якорь YAML).
+      - name: Allure закреплённой версии
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        run: &install-allure |
+          zip=$RUNNER_TEMP/allure.zip
+          curl -fsSL --retry 3 --retry-all-errors -o "$zip" \
+            "https://repo1.maven.org/maven2/io/qameta/allure/allure-commandline/$ALLURE_VERSION/allure-commandline-$ALLURE_VERSION.zip"
+          echo "$ALLURE_SHA256  $zip" | sha256sum -c -
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+
+      - name: Отчёт одним HTML-файлом
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        env: &allure-options
+          # Без счётчика Google Analytics (нужно именно true).
+          ALLURE_NO_ANALYTICS: "true"
+        run: |
+          "$RUNNER_TEMP/allure-$ALLURE_VERSION/bin/allure" generate reports/allure-results \
+            -o allure-report --clean --single-file --lang ru --name "$REPORT_NAME"
+          ls -lh allure-report
+          # Allure молча склеивает похожие тесты в повторы: число тестов должно совпасть.
+          found=$(find reports/allure-results -name '*-result.json' | wc -l)
+          total=$(jq .stats.total allure-report/summary.json)
+          if [ "$total" != "$found" ]; then
+            echo "::error title=Allure::в отчёте тестов $total, а результатов $found"
+            exit 1
+          fi
+
+      - name: Отчёт в артефакт
+        id: upload
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: allure-report/index.html
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+      - name: Ссылка в сводке
+        if: ${{ steps.check.outputs.ready == 'true' }}
+        env:
+          REPORT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo "### Отчёт Allure"
+            echo
+            for pair in "3.0.0:$STABLE_CODE:$STABLE_TESTS" "3.1.0-rc:$RC_CODE:$RC_TESTS"; do
+              case ${pair#*:} in
+                0:[01]) ;;
+                *) echo "**Отчёт неполный:** нет всех результатов ${pair%%:*}." ;;
+              esac
+            done
+            echo
+            echo "[Скачать allure-report]($REPORT_URL) (7 дней, нужен вход в GitHub): распаковать и открыть \`index.html\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Живой отчёт: только main и только полный проверенный отчёт (output pages).
+  # Упавшие тесты публикации не мешают: отчёт и нужен, чтобы их увидеть.
+  publish-report:
+    name: Publish to GitHub Pages
+    needs: allure-report
+    if: >-
+      ${{ !cancelled()
+      && github.ref == 'refs/heads/main'
+      && github.event_name != 'pull_request'
+      && needs.allure-report.result == 'success'
+      && needs.allure-report.outputs.pages == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    # По одной, начатая не отменяется. Отчёт собирается в этой же job:
+    # история берётся с сайта уже после прошлой публикации.
+    concurrency:
+      group: ui-tests-pages
+      cancel-in-progress: false
+    env:
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      REPORT_NAME: "QA Bookings: UI-тесты 3.0.0 и 3.1.0-rc"
+    steps:
+      - name: Проверенные результаты обеих сборок
+        uses: actions/download-artifact@v8
+        with:
+          name: allure-results-checked
+          path: allure-results
+
+      # Нет хотя бы одного файла или это не JSON — отчёт собирается без истории.
+      - name: История с сайта (для графика Trend)
+        id: history
+        run: |
+          history=allure-results/history
+          mkdir -p "$history"
+          for file in history history-trend duration-trend categories-trend retry-trend; do
+            # Параметр run — чтобы CDN не отдал файл прошлой публикации из кэша.
+            if ! curl -fsSL --retry 2 --connect-timeout 10 --max-time 60 -o "$history/$file.json" \
+              "$SITE_URL/history/$file.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ||
+              ! jq -e . "$history/$file.json" > /dev/null; then
+              echo "::warning title=GitHub Pages::истории на сайте нет ($file.json), график Trend начнётся заново"
+              rm -rf "$history"
+              break
+            fi
+          done
+          # Старый прогон (долгий или перезапущенный) не должен заменить более новый отчёт.
+          live=$(jq -r '.[0].buildOrder // 0' "$history/history-trend.json" 2> /dev/null) || live=0
+          if [ "$live" -gt "$GITHUB_RUN_NUMBER" ]; then
+            echo "::notice title=GitHub Pages::на сайте уже отчёт более нового прогона #$live, публикация пропущена"
+            echo "[Живой отчёт]($SITE_URL/) не обновлён: там уже более новый прогон #$live." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Allure закреплённой версии
+        if: ${{ steps.history.outputs.publish == 'true' }}
+        run: *install-allure
+
+      - name: Многофайловый отчёт
+        if: ${{ steps.history.outputs.publish == 'true' }}
+        env: *allure-options
+        run: |
+          # Номер и ссылка на прогон: подписи точек на графике Trend.
+          jq -n --arg name "$GITHUB_WORKFLOW #$GITHUB_RUN_NUMBER" --arg url "$RUN_URL" \
+            --argjson order "$GITHUB_RUN_NUMBER" \
+            '{name: "GitHub Actions", type: "github", buildName: $name, buildOrder: $order, buildUrl: $url, reportUrl: $url}' \
+            > allure-results/executor.json
+          "$RUNNER_TEMP/allure-$ALLURE_VERSION/bin/allure" generate allure-results \
+            -o allure-report --clean --lang ru --name "$REPORT_NAME"
+          echo "файлов: $(find allure-report -type f | wc -l), размер: $(du -sh allure-report | cut -f1)"
+
+      # Имя с номером попытки: при перезапуске job не мешает артефакт прошлой попытки.
+      - name: Отчёт в артефакт Pages
+        if: ${{ steps.history.outputs.publish == 'true' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: allure-report
+
+      - name: Публикация
+        id: deploy
+        if: ${{ steps.history.outputs.publish == 'true' }}
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Ссылка на живой отчёт в сводке
+        if: ${{ steps.history.outputs.publish == 'true' }}
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          {
+            echo "### Живой отчёт Allure"
+            echo
+            echo "[$PAGE_URL]($PAGE_URL): открывается в браузере, вход в GitHub не нужен."
+          } >> "$GITHUB_STEP_SUMMARY"

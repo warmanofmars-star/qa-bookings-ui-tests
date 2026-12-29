@@ -2,6 +2,8 @@
 
 from playwright.sync_api import Page
 
+from pages.step import step
+
 
 class SuccessNotification:
     def __init__(self, page: Page):
@@ -18,5 +20,6 @@ class ErrorNotification:
         self.text = self.root.get_by_test_id("toast-text")
         self.close_button = self.root.get_by_role("button")
 
+    @step("Закрыть сообщение об ошибке")
     def close(self):
         self.close_button.click()

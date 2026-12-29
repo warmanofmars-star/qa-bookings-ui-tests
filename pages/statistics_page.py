@@ -4,6 +4,8 @@ import re
 
 from playwright.sync_api import Page
 
+from pages.step import step
+
 
 class StatisticsPage:
     def __init__(self, page: Page):
@@ -14,5 +16,6 @@ class StatisticsPage:
         self.values = page.get_by_test_id(re.compile(r"^stat-")).locator(".value, b")
         self.refresh_button = page.get_by_test_id("stats-refresh")
 
+    @step("Обновить статистику")
     def refresh(self):
         self.refresh_button.click()

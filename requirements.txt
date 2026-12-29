@@ -4,6 +4,18 @@
 #
 #    pip-compile --allow-unsafe --generate-hashes --strip-extras requirements.in
 #
+allure-pytest==2.17.0 \
+    --hash=sha256:21c60aa2bc265c4408885bb5bb547dca40e281fb3966cfc47cf143d297c30889 \
+    --hash=sha256:289e597f64047ee1491f6b9391819afa9286361cad9fb1d2abbe55d921fb7c35
+    # via -r requirements.in
+allure-python-commons==2.17.0 \
+    --hash=sha256:7fbcace8308604133041caa43e4b18456a5d2aece9d765f86d19fb34a70c6efe \
+    --hash=sha256:d77e176436409aeb8d4f47cffbb548b83f12074e0ff93308874e928cfc05dcdf
+    # via allure-pytest
+attrs==26.1.0 \
+    --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309 \
+    --hash=sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32
+    # via allure-python-commons
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \
     --hash=sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e
@@ -306,6 +318,7 @@ pluggy==1.7.0 \
     --hash=sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec \
     --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8
     # via
+    #   allure-python-commons
     #   pytest
     #   pytest-xdist
 pygments==2.21.1 \
@@ -390,6 +403,7 @@ pytest==9.2.0 \
     --hash=sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b
     # via
     #   -r requirements.in
+    #   allure-pytest
     #   pytest-playwright
     #   pytest-xdist
 pytest-playwright==0.10.0 \

@@ -2,6 +2,8 @@
 
 from playwright.sync_api import Page
 
+from pages.step import step
+
 
 class BookingForm:
     def __init__(self, page: Page, title="Новое бронирование", submit="Создать"):
@@ -29,6 +31,7 @@ class BookingForm:
         self.cancel_button = form.get_by_role("button", name="Отмена")
         self.close_button = self.window.get_by_role("button", name="Закрыть")
 
+    @step("Заполнить форму брони")
     def fill(self, data: dict):
         """Заполнить поля из data, остальные не трогать."""
         for name, value in data.items():
@@ -37,18 +40,23 @@ class BookingForm:
             else:
                 self.fields[name].fill(str(value))
 
+    @step("Отправить форму брони")
     def submit(self):
         self.submit_button.click()
 
+    @step("Создать бронь через форму")
     def create(self, data: dict):
         self.fill(data)
         self.submit()
 
+    @step("Закрыть окно брони кнопкой «Отмена»")
     def cancel(self):
         self.cancel_button.click()
 
+    @step("Закрыть окно брони крестиком")
     def close(self):
         self.close_button.click()
 
+    @step("Нажать Escape")
     def press_escape(self):
         self.page.keyboard.press("Escape")

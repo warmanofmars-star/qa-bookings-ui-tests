@@ -2,6 +2,8 @@
 
 from playwright.sync_api import Download, Locator, Page
 
+from pages.step import step
+
 
 class ReportRow:
     """Строка одного отчёта."""
@@ -14,6 +16,7 @@ class ReportRow:
         self.rows_count = root.get_by_test_id("report-rows")
         self.download_button = root.get_by_role("button", name="Скачать CSV")
 
+    @step("Скачать отчёт CSV")
     def download(self) -> Download:
         with self.root.page.expect_download() as download:
             self.download_button.click()
@@ -27,6 +30,7 @@ class ReportsPage:
         self.create_button = page.get_by_role("button", name="Сформировать CSV")
         self.rows = page.get_by_test_id("report-row")
 
+    @step("Заказать отчёт CSV")
     def create(self, status: str | None = None) -> ReportRow:
         """Заказать отчёт (без status — по всем броням) и вернуть его строку."""
         if status:

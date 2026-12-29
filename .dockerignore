@@ -11,6 +11,7 @@
 !pages/
 !tests/
 !ci/run_tests.py
+!ci/scan_report_secrets.py
 
 tests/demos
 **/__pycache__

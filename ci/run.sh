@@ -6,13 +6,21 @@
 #
 #   prepare  версии Docker, проверка compose.ci.yaml, наличие образов стенда
 #   build    сборка образа тестов (до 3 попыток)
-#   stable   тесты на 3.0.0     → reports/junit-stable.xml, reports/screenshots-stable/
-#   rc       тесты на 3.1.0-rc  → reports/junit-rc.xml, reports/screenshots-rc/
+#   stable   тесты на 3.0.0     → reports/junit-stable.xml, screenshots-stable/, allure-results-stable/
+#   rc       тесты на 3.1.0-rc  → reports/junit-rc.xml, screenshots-rc/, allure-results-rc/
+#   report   результаты Allure обеих сборок (или одной) → reports/allure-results/
+#            и проверка на секреты. Сам отчёт из них строит allure generate
 #   down     убрать контейнеры, сеть и тома проекта, старые версии образа тестов
 #
 # Коды выхода stable и rc:
 #   0 — все тесты прошли; 1 — есть упавшие;
 #   2 — сбой инфраструктуры (нет образа, стенд не поднялся, нет отчёта, тестов 0, иной код pytest).
+#
+# Нет результатов Allure — только предупреждение, код тестов не меняется.
+#
+# Коды выхода report (папка reports/allure-results/ остаётся только при 0):
+#   0 — секретов нет, можно публиковать; 1 — найдены секреты;
+#   2 — проверка не выполнена; 3 — результатов Allure нет.
 #
 # Окружение:
 #   COMPOSE_PROJECT_NAME         обязательно, с префиксом qaui-ci-
@@ -20,12 +28,14 @@
 #   TESTS_CI_IMAGE               имя образа тестов
 #   TEST_PROCESSES               число процессов pytest, от 1 до 6
 #   CI_CPUSET                    ядра для всех контейнеров, например 0-3
+#   CI_RUN_URL                   ссылка на прогон CI для раздела «Окружение» отчёта
 
 set -u
 
 PREFIX=qaui-ci-
 IMAGE_LABEL=ru.qa-bookings.ci-image=qa-bookings-ui-tests
 REPORTS=reports
+ALLURE=$REPORTS/allure-results
 
 : "${TESTS_CI_IMAGE:=qa-bookings-ui-tests-ci:latest}"
 : "${STAND_IMAGE:=qa-bookings-advanced:3.0.0}"
@@ -113,6 +123,9 @@ show_logs() {
     dc logs --no-color --tail 10 "mongo-$kind"
 }
 
+# Число результатов тестов Allure в папке; нет папки — 0.
+count_results() { echo $(($(find "$1" -name '*-result.json' 2>/dev/null | wc -l))); }
+
 # Прогон на одной сборке: $1 — stable или rc, $2 — образ приложения.
 run_suite() {
     kind=$1 image=$2
@@ -121,7 +134,7 @@ run_suite() {
     report=$REPORTS/junit-$kind.xml
     screenshots=$REPORTS/screenshots-$kind
     # Старые результаты не должны сойти за новые.
-    rm -rf "$report" "$screenshots"
+    rm -rf "$report" "$screenshots" "$ALLURE-$kind"
     mkdir -p "$REPORTS"
     ok=0
     need_image "$TESTS_CI_IMAGE" "образ тестов: сначала build" || ok=2
@@ -143,6 +156,15 @@ run_suite() {
     if [ -n "$code" ]; then
         docker cp "$ctr:/reports/junit.xml" "$report" >/dev/null 2>&1
         docker cp "$ctr:/reports/screenshots" "$screenshots" >/dev/null 2>&1
+        # Неполная копия хуже никакой: в отчёте не было бы части тестов.
+        docker cp "$ctr:/reports/allure-results" "$ALLURE-$kind" >/dev/null 2>&1 ||
+            rm -rf "$ALLURE-$kind"
+        n=$(count_results "$ALLURE-$kind")
+        if [ "$n" -gt 0 ]; then
+            log "результаты Allure: $n, $ALLURE-$kind"
+        else
+            log "ПРЕДУПРЕЖДЕНИЕ: результатов Allure нет, на код тестов это не влияет"
+        fi
     fi
 
     # Код 1 даёт и авария самого Python, поэтому без отчёта он не считается.
@@ -165,9 +187,88 @@ run_suite() {
     exit "$result"
 }
 
+# Общая папка обеих сборок. Имена файлов уникальны, categories.json одинаковый,
+# environment.properties объединяем.
+merge_allure() {
+    mkdir -p "$ALLURE" || return 1
+    for kind in $found; do
+        cp -R "$ALLURE-$kind/." "$ALLURE/" || return 1
+    done
+    {
+        for kind in $found; do
+            cat "$ALLURE-$kind/environment.properties" 2>/dev/null
+        done
+        [ -z "${CI_RUN_URL:-}" ] || printf 'CI=%s\n' "$CI_RUN_URL"
+    } | LC_ALL=C sort -u >"$ALLURE/environment.properties"
+}
+
+# Непроверенная папка не должна остаться и попасть в отчёт.
+clean_report() {
+    docker rm -f "$ctr" >/dev/null 2>&1
+    [ "$clean" = yes ] || rm -rf "$ALLURE"
+}
+
+cmd_report() {
+    ctr=$P-report
+    clean=no
+    found=
+    rm -rf "$ALLURE"
+    for kind in stable rc; do
+        n=$(count_results "$ALLURE-$kind")
+        log "результаты Allure $kind: $n"
+        [ "$n" -eq 0 ] || found="$found $kind"
+    done
+    if [ -z "$found" ]; then
+        log "ПРЕДУПРЕЖДЕНИЕ: результатов Allure нет, отчёт строить не из чего"
+        exit 3
+    fi
+    need_image "$TESTS_CI_IMAGE" "образ тестов: сначала build" || exit 2
+
+    trap clean_report EXIT
+    trap 'exit 2' HUP INT TERM
+    docker rm -f "$ctr" >/dev/null 2>&1
+    merge_allure || {
+        infra "результаты Allure не объединены"
+        exit 2
+    }
+    # Python есть только в образе тестов. Сеть проверке не нужна.
+    if ! docker create --name "$ctr" --network none --entrypoint python \
+        "$TESTS_CI_IMAGE" ci/scan_report_secrets.py /scan >/dev/null ||
+        ! docker cp "$ALLURE" "$ctr:/scan" >/dev/null; then
+        infra "проверка на секреты не запущена"
+        exit 2
+    fi
+    docker start -a "$ctr"
+    code=$(exit_code "$ctr")
+    # Код 1 даёт и авария Python: верим коду, только если проверены все файлы.
+    files=$(($(find "$ALLURE" -type f | wc -l)))
+    scanned=$(docker logs "$ctr" 2>/dev/null | sed -n 's/^\([0-9][0-9]*\) file(s) scanned, .*/\1/p')
+    if [ "$scanned" != "$files" ]; then
+        infra "проверка на секреты не выполнена (код ${code:-нет}, файлов ${scanned:-0} из $files)"
+        exit 2
+    fi
+    case $code in
+        0)
+            clean=yes
+            log "секретов нет, результаты для отчёта: $ALLURE"
+            exit 0
+            ;;
+        1)
+            log "НАЙДЕНЫ СЕКРЕТЫ в результатах Allure (файлы и виды выше), отчёта не будет"
+            exit 1
+            ;;
+        *)
+            infra "проверка на секреты: неожиданный код $code"
+            exit 2
+            ;;
+    esac
+}
+
 # Удаляем только своё, по имени проекта и метке своего образа. Никаких prune.
 cmd_down() {
     log "уборка проекта $P"
+    # Контейнер проверки отчёта создан не через compose. Обычно его уже нет.
+    docker rm -f "$P-report" >/dev/null 2>&1
     dc down --volumes --remove-orphans --timeout 10
     result=$?
     # Старые версии образа тестов: после новой сборки они остались без имени.
@@ -180,9 +281,9 @@ cmd_down() {
 command=${1:-}
 [ $# -gt 0 ] && shift
 case $command in
-    prepare | build | stable | rc | down) ;;
+    prepare | build | stable | rc | report | down) ;;
     *)
-        echo "usage: sh ci/run.sh prepare|build|stable|rc|down [аргументы pytest]" >&2
+        echo "usage: sh ci/run.sh prepare|build|stable|rc|report|down [аргументы pytest]" >&2
         exit 2
         ;;
 esac
@@ -193,5 +294,6 @@ case $command in
     build) cmd_build ;;
     stable) run_suite stable "$STAND_IMAGE" "$@" ;;
     rc) run_suite rc "$STAND_RC_IMAGE" "$@" ;;
+    report) cmd_report ;;
     down) cmd_down ;;
 esac

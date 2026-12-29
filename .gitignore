@@ -14,3 +14,6 @@ playwright/.auth/
 _backup/
 # отчёты CI-прогона (ci/run.sh)
 reports/
+# отчёт Allure: результаты и готовый отчёт
+allure-results/
+allure-report/

@@ -1,5 +1,8 @@
 # QA Bookings UI Tests
 
+[![lint](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/lint.yml)
+[![ui-tests](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/ui-tests.yml/badge.svg?branch=main)](https://github.com/warmanofmars-star/qa-bookings-ui-tests/actions/workflows/ui-tests.yml)
+
 UI tests for QA Bookings, a small training web app for booking rooms.
 The tests open the app in a real browser and check registration, login, logout, an expired login and work with bookings:
 creating, editing, confirming, cancelling and deleting them, prices, form errors and access rights,
@@ -28,7 +31,7 @@ run the tests.
 - PyYAML to read the register of known defects
 - Docker Compose for the local test environment
 - ruff, pre-commit and pip-tools for code quality
-- GitHub Actions for code checks (UI tests run locally)
+- GitHub Actions for code checks and for all UI tests on both builds: every run starts its own clean copy of the app in Docker. Details (in Russian): [docs/github-actions.md](docs/github-actions.md)
 
 ## How to run
 

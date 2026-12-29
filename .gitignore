@@ -12,3 +12,5 @@ playwright-report/
 playwright/.auth/
 # копии файлов после tools/restore_checkpoint.py
 _backup/
+# отчёты CI-прогона (ci/run.sh)
+reports/

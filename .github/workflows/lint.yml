@@ -1,5 +1,5 @@
-# Проверки качества кода на GitHub. Стенда QA Bookings и браузера здесь нет, поэтому
-# UI-тесты не запускаются: только хуки стадии pre-commit, сбор тестов pytest и selftests.
+# Проверки качества кода на GitHub: хуки стадии pre-commit, ci/run.sh, сбор тестов pytest и selftests.
+# Стенд и браузер здесь не нужны. Сами UI-тесты на своём стенде запускает ui-tests.yml.
 name: lint
 
 on:
@@ -43,13 +43,19 @@ jobs:
 
       - name: pre-commit (без хука с тестами)
         # pytest-pre-push привязан к стадии pre-push и здесь и так не запустился бы;
-        # SKIP — явная страховка: тестам нужен стенд, которого в Actions нет.
+        # SKIP — явная страховка: тестам нужен стенд, а в этой job его нет.
         env:
           SKIP: pytest-pre-push
         run: pre-commit run --all-files --show-diff-on-failure
 
+      # shellcheck уже установлен на раннере GitHub. dash — строгий POSIX sh, без расширений bash.
+      - name: Скрипт ci/run.sh (синтаксис и shellcheck)
+        run: |
+          dash -n ci/run.sh
+          shellcheck ci/run.sh
+
       - name: Тесты импортируются и собираются (без браузера и запросов к стенду)
         run: python -m pytest --collect-only -q
 
-      - name: Проверка реестра известных дефектов (без браузера и запросов к стенду)
+      - name: Selftests — реестр дефектов, отчёты CI и другое (без браузера и запросов к стенду)
         run: python -m pytest selftests -q

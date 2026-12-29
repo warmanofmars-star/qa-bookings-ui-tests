@@ -1,0 +1,158 @@
+# UI-тесты на своём чистом стенде (compose.ci.yaml). Вся логика — в ci/run.sh.
+# Две независимые job: 3.0.0 (gate) и 3.1.0-rc.
+# Образы стенда — приватный пакет ghcr.io, вход токеном из секрета GHCR_READ_TOKEN.
+# PR из форка секретов не получает, поэтому обе job для него пропускаются.
+# Секрет, digest и частые ошибки: docs/github-actions.md.
+name: ui-tests
+
+on:
+  pull_request:
+  # push только в main: ветка с PR проверяется событием pull_request, без двойного запуска.
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Новый push в PR отменяет старый прогон, прогоны main и ручные не отменяются.
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request'
+    && format('pr-{0}', github.event.pull_request.number)
+    || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Digest манифеста linux/amd64, те же образы, что в api-tests.yml проекта qa-bookings-api-tests.
+  # 3.0.0
+  STAND_IMAGE: ghcr.io/warmanofmars-star/qa-bookings-advanced@sha256:a503c990d510629f1e4be64f5d411f5598171c1b38c6d52c14197a4828f0a6fa
+  # 3.1.0-rc
+  STAND_RC_IMAGE: ghcr.io/warmanofmars-star/qa-bookings-advanced@sha256:87d705b0cbfb80f9a7bb6c00ecc17fc1de0937e511a443d31aeaa1e8e229e9e0
+
+jobs:
+  ui-tests:
+    name: ${{ matrix.name }}
+    # Понятный «skipped» вместо сбоя входа. PR Dependabot — из ветки этого репозитория, он идёт.
+    if: >-
+      ${{ github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Упавшая job не отменяет другую: видны оба результата.
+      fail-fast: false
+      matrix:
+        include:
+          - name: 3.0.0 (gate)
+            suite: stable
+          - name: 3.1.0-rc
+            suite: rc
+    env:
+      # Префикс qaui-ci- требует ci/run.sh.
+      COMPOSE_PROJECT_NAME: qaui-ci-gha-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.suite }}
+      SUITE: ${{ matrix.suite }}
+      BUILD_NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Секрет — только в env этого шага. Для PR Dependabot GitHub берёт его из раздела Dependabot.
+      - name: Вход в ghcr.io (GHCR_READ_TOKEN, только чтение пакетов)
+        env:
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+        run: |
+          if [ -z "$GHCR_READ_TOKEN" ]; then
+            echo "::error title=Сбой инфраструктуры::секрет GHCR_READ_TOKEN пуст или не заведён. Как завести: docs/github-actions.md"
+            exit 2
+          fi
+          printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io -u "$GITHUB_REPOSITORY_OWNER" --password-stdin || {
+            echo "::error title=Сбой инфраструктуры::вход в ghcr.io не удался. Если в логе denied, токен просрочен, удалён или без read:packages. Как заменить: docs/github-actions.md"
+            exit 2
+          }
+
+      - name: Образ стенда по digest (до 3 попыток)
+        run: |
+          case $SUITE in
+            stable) image=$STAND_IMAGE ;;
+            rc) image=$STAND_RC_IMAGE ;;
+          esac
+          for attempt in 1 2 3; do
+            echo "pull $image, попытка $attempt из 3"
+            if docker pull --platform linux/amd64 "$image"; then
+              # Дальше вход не нужен: код из PR не должен найти токен на раннере.
+              docker logout ghcr.io
+              exit 0
+            fi
+            [ "$attempt" -lt 3 ] && sleep $((attempt * 10))
+          done
+          echo "::error title=Сбой инфраструктуры::образ стенда не скачан: $image. См. «Частые ошибки» в docs/github-actions.md"
+          exit 2
+
+      # Слои с библиотеками и Chromium — из кэша GitHub Actions: минус около минуты на job.
+      # Секретов в них нет: в сборку попадают только файлы репозитория из .dockerignore.
+      - uses: docker/setup-buildx-action@v4
+        continue-on-error: true
+
+      - name: Сборка образа тестов с кэшем
+        id: cached_build
+        continue-on-error: true
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: qa-bookings-ui-tests-ci:latest
+          cache-from: type=gha,scope=ui-tests-image
+          cache-to: type=gha,scope=ui-tests-image,ignore-error=true
+
+      # Кэш или сборщик подвели — обычная сборка с повторами.
+      - name: Сборка образа тестов без кэша (запасной путь)
+        if: ${{ steps.cached_build.outcome != 'success' }}
+        run: |
+          sh ci/run.sh build || {
+            echo "::error title=Сбой инфраструктуры::образ тестов не собрался"
+            exit 2
+          }
+
+      - name: Тесты (ci/run.sh ${{ matrix.suite }})
+        id: tests
+        run: |
+          code=0
+          sh ci/run.sh "$SUITE" || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          case $code in
+            0) ;;
+            1) echo "::error title=Упавшие тесты::$BUILD_NAME: есть упавшие тесты, см. сводку и скриншоты" ;;
+            *) echo "::error title=Сбой инфраструктуры::$BUILD_NAME: тесты не дали полного результата (код $code), см. лог шага" ;;
+          esac
+          exit "$code"
+
+      - name: Сводка
+        if: ${{ !cancelled() }}
+        env:
+          TESTS_CODE: ${{ steps.tests.outputs.code }}
+        run: >-
+          python3 ci/junit_summary.py "reports/junit-$SUITE.xml"
+          --build "$BUILD_NAME" --exit-code "$TESTS_CODE" >> "$GITHUB_STEP_SUMMARY"
+
+      # Trace здесь нет: в нём токен и файлы приложения, ci/run.sh его не создаёт.
+      - name: JUnit и скриншоты упавших тестов в артефакт
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-tests-${{ matrix.suite }}
+          path: |
+            reports/junit-${{ matrix.suite }}.xml
+            reports/screenshots-${{ matrix.suite }}/
+          if-no-files-found: warn
+          retention-days: 7
+          # Повторный запуск job заменяет артефакт прошлой попытки.
+          overwrite: true
+
+      # Сбой уборки — только предупреждение: раннер одноразовый.
+      - name: Уборка
+        if: ${{ always() }}
+        run: |
+          sh ci/run.sh down || echo "::warning title=Уборка::ci/run.sh down завершился с ошибкой"
+          docker logout ghcr.io

@@ -1,0 +1,18 @@
+# Белый список: исключаем всё и разрешаем только то, что нужно для запуска тестов.
+# Поэтому .git, .venv, .idea, test-results, practice, tools и секреты в образ не попадут.
+*
+
+!requirements.txt
+!pytest.ini
+!config.py
+!api/
+!data/
+!db/
+!pages/
+!tests/
+!ci/run_tests.py
+
+tests/demos
+**/__pycache__
+**/*.pyc
+**/.pytest_cache

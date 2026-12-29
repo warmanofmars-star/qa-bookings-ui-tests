@@ -1,6 +1,8 @@
 """Маскировка секретов (tests/masking.py) и проверка результатов (ci/scan_report_secrets.py)."""
 
 import json
+import time
+from pprint import pformat
 
 import pytest
 
@@ -33,6 +35,79 @@ SECRETS = {
     "admin_password": (f"got {ADMIN['password']}", ADMIN["password"], "known password", "got ***"),
 }
 
+# Сохранённый вход в несколько строк: (текст, что должно остаться).
+FULL_DIFF = """\
+  Full diff:
+    {
+  +     'name': 'A',
+  -     'origins': [
+  -         {
+  -             'localStorage': [
+  -                 {
+  -                     'name': 'key',
+  -                     'value': 'opaque-1',
+  -                 },
+  -             ],
+  -         },
+  -     ],
+        'last': 1,
+    }"""
+FULL_DIFF_MASKED = """\
+  Full diff:
+    {
+  +     'name': 'A',
+  -     'origins': ***
+  -     ],
+        'last': 1,
+    }"""
+MIXED_DIFF = """\
+        'cookies': [
+  -         {
+  +     ],
+  +     'name': 'A',
+  -             'value': 'opaque-1',
+  ?                       ^^^^^^^^
+  -         },
+  -     ],
+        'last': 1,"""
+MULTILINE = {
+    "diff": (FULL_DIFF, FULL_DIFF_MASKED),
+    "diff_in_traceback": (
+        "\n".join(f"E     {line}" for line in FULL_DIFF.split("\n")),
+        "\n".join(f"E     {line}" for line in FULL_DIFF_MASKED.split("\n")),
+    ),
+    "windows_lines": (FULL_DIFF.replace("\n", "\r\n"), "'name': 'A',\r\n"),
+    "both_sides_mixed": (
+        MIXED_DIFF,
+        "        'cookies': ***\n  +     ],\n  +     'name': 'A',\n  -     ],\n        'last': 1,",
+    ),
+    "cut_after_secret": (
+        FULL_DIFF.partition("',\n  -                 }")[0]
+        + "...\n  \n  ...Full output truncated (7 lines hidden), use '-vv' to show",
+        "'origins': ***\n  \n  ...Full output truncated (7 lines hidden)",
+    ),
+    "cut_and_next_error": (
+        FULL_DIFF.partition(",\n  -                 }")[0] + "\n\ntest_a.py:5: AssertionError",
+        "'origins': ***\n\ntest_a.py:5: AssertionError",
+    ),
+    "cut_in_the_middle": (
+        "assert {'origins': [...opaque-1'}]}]} == {}\n  Left contains 1 more item:",
+        "assert {'origins': ***\n  Left contains 1 more item:",
+    ),
+    "json": (json.dumps(STATE | {"last": 1}, indent=2), '"origins": ***\n  ],\n  "last": 1\n}'),
+    "json_list_on_next_line": ('{\n  "cookies":\n  [\n    "opaque-1"\n  ]\n}', "\n}"),
+    "pformat": (f"state = {pformat(STATE, width=30)}\nuser = 1", "***\nuser = 1"),
+    "source_code": (
+        '>   state = {"localStorage": [\n        # вход\n        {"value": "opaque-1"},\n'
+        "    ]}\n    open_page(state)",
+        '"localStorage": ***\n    ]}\n    open_page(state)',
+    ),
+}
+SECRETS |= {
+    f"saved_login_{name}": (text, "opaque-1", "saved login", kept)
+    for name, (text, kept) in MULTILINE.items()
+}
+
 
 @pytest.mark.parametrize(("text", "secret", "kind", "kept"), SECRETS.values(), ids=SECRETS)
 def test_secret_is_masked_and_found(text, secret, kind, kept):
@@ -53,6 +128,8 @@ def test_secret_is_masked_and_found(text, secret, kind, kept):
         'locator("input[type=password]")',
         "Bearer token is required",
         '{"cookies": [], "origins": []}',
+        "E     - 'cookies': [],\nE     ?             ^\nE     +     'name': 'A',",
+        "Таблица cookies: [\n    'a',\n]",
         "http://localhost:8091/api/bookings?page=1",
         "Вход не проверен из-за сбоя, а сообщения об этом нет",
     ],
@@ -60,6 +137,28 @@ def test_secret_is_masked_and_found(text, secret, kind, kept):
 def test_ordinary_text_is_not_changed(text):
     assert mask(text) == text
     assert find_secrets(text) == []
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        FULL_DIFF + "\n",
+        "  -     'cookies': [\n",
+        "'cookies': [{'value': '",
+        "'cookies': [], ",
+        "'cookies':",
+        "-    ",
+        "\n",
+        "[",
+        "'",
+        "обычный текст ",
+    ],
+)
+def test_big_text_does_not_hang(part):
+    text = part * (1_000_000 // len(part))
+    start = time.perf_counter()
+    mask(text)
+    assert time.perf_counter() - start < 10  # обычно меньше секунды, запас — на медленный CI
 
 
 def test_remembered_password_is_masked_without_field_name(monkeypatch):
@@ -100,6 +199,20 @@ def test_secret_gives_1_and_is_not_printed(tmp_path, capsys, text, secret, kind,
     output = capsys.readouterr().out
     assert f"{file}: {kind}" in output
     assert secret not in output
+
+
+@pytest.mark.parametrize("masked", [False, True], ids=["not_masked", "only_first_line_masked"])
+def test_multiline_saved_login_gives_1(tmp_path, capsys, masked):
+    """Так вход выглядит в полном diff pytest; скрыть только первую строку недостаточно."""
+    text = FULL_DIFF.replace("'localStorage': [", "'localStorage': ***") if masked else FULL_DIFF
+    text = text.replace("'origins'", "'other'")
+    write_result(tmp_path, statusDetails={"message": text})
+
+    assert main([str(tmp_path)]) == 1
+    assert "1-result.json: saved login" in capsys.readouterr().out
+
+    write_result(tmp_path, statusDetails={"message": mask(text)})
+    assert main([str(tmp_path)]) == 0
 
 
 def test_secret_parameter_of_step_gives_1(tmp_path):

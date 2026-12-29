@@ -25,14 +25,49 @@ def _key(name):
     return rf"(?P<key>\\*[\"']?\b(?:{name})\\*[\"']?\s*(?:==?|:)\s*)"
 
 
+# Состояние входа браузера (storage_state): маскируется целиком, а не только токен.
+# После имени поля — непустой список, конец строки (список ниже) или уже «***»: по нему
+# ci/scan_report_secrets.py находит вход, у которого скрыта только первая строка.
+_LOGIN = re.compile(
+    r"(?m)(?P<key>[\"'](?:localStorage|cookies|origins)\\*[\"']\s*:\s*)(?P<list>\[(?!\s*\]).*|\*\*\*$|$)"
+)
+# Начало строки в выводе pytest: «E» или «>», отступ, сторона diff.
+_LINE = re.compile(r"(?P<indent>[E>]?\s*(?P<side>[-+?]?)\s*)(?P<rest>.*)")
+# Продолжение данных: кавычка, скобка, число, константа или комментарий в коде.
+# Обычный текст сюда не подходит.
+_DATA = re.compile(r"\\*[\"'\[\]{}(),#]|\d|(?:true|false|null|None|True|False)\b")
+
+
+def _hide_saved_login(text):
+    """Скрыть сохранённый вход, в том числе разбитый на строки.
+
+    Его строки — данные с отступом больше, чем у строки с именем поля. Закрывающая скобка
+    не нужна: текст бывает обрезан. В diff стороны «-» и «+» перемешаны, у каждой свой отступ.
+    """
+    if not _LOGIN.search(text):
+        return text
+    lines = []
+    login = {}  # сторона diff: отступ строки, с которой начался вход
+    for line in text.split("\n"):
+        parts = _LINE.match(line)
+        side, indent = parts["side"], len(parts["indent"])
+        if side == "?" and login:  # подсказка под строкой diff
+            continue
+        sides = side if side in ("-", "+") else "-+"
+        if _DATA.match(parts["rest"]) and any(indent > login.get(s, indent) for s in sides):
+            continue
+        for s in sides:
+            login.pop(s, None)
+        if found := _LOGIN.search(line):
+            line = line[: found.end("key")] + MASK
+            # Список на следующей строке может быть с тем же отступом, что имя поля.
+            login |= dict.fromkeys(sides, indent if found["list"] else indent - 1)
+        lines.append(line)
+    return "\n".join(lines)
+
+
 # (вид секрета, шаблон, замена). Сначала поля с именем, потом значения.
 RULES = [
-    # Состояние входа браузера (storage_state): маскируется целиком, а не только токен.
-    (
-        "saved login",
-        re.compile(r"(\\*[\"'](?:localStorage|cookies)\\*[\"']\s*:\s*)\[(?!\s*\])[^\n]*"),
-        rf"\g<1>{MASK}",
-    ),
     (
         "Authorization",
         re.compile(rf"(?i){_key('(?:proxy-)?authorization')}{_QUOTED}"),
@@ -78,6 +113,10 @@ def known_in(text):
 
 def _process(text):
     kinds = set()
+    hidden = _hide_saved_login(text)
+    if hidden != text:
+        kinds.add("saved login")
+        text = hidden
     for kind, pattern, replacement in RULES:
         masked = pattern.sub(replacement, text)
         if masked != text:

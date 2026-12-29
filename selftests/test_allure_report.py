@@ -318,10 +318,14 @@ def test_every_failure_has_one_category(run):
 # --- Секреты и сбои самого отчёта ---
 
 
-def test_secrets_are_masked_on_disk(run):
+@pytest.mark.parametrize("full", [False, True], ids=["short_output", "full_output"])
+def test_secrets_are_masked_on_disk(run, monkeypatch, full):
+    if full:
+        monkeypatch.setenv("CI", "true")  # с ней pytest печатает весь diff, без неё — сокращает
     result = run("test_leaks", options=["--showlocals"])["test_leaks"]
 
     run.outcome.assert_outcomes(failed=1)
+    assert ("Full diff" in run.outcome.stdout.str()) == full
     assert "stdout" in attached(result)
     text = content(run.folder)
     for secret in ("Fresh-pass-1", "Anna123!", "eyJ", "opaque-value"):

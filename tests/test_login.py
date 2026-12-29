@@ -43,6 +43,20 @@ def test_login_is_rejected(login_page, email, password, message):
     expect(Header(login_page.page).user_block).to_be_hidden()
 
 
+# openapi.yaml: у LoginRequest.email формат email, поэтому это ошибка 400 с полем email,
+# а не неверный пароль.
+@pytest.mark.br("§8", "BR-11")
+def test_wrong_email_format_is_named_in_error(login_page):
+    login_page.login("not-an-email", USER["password"])
+
+    expect(login_page.error, "В ошибке входа не сказано, что e-mail неверный").to_contain_text(
+        "• email:"
+    )
+    expect(login_page.error).to_contain_text("Request validation failed")
+    expect(login_page.form).to_be_visible()
+    expect(Header(login_page.page).user_block).to_be_hidden()
+
+
 @pytest.mark.br("§8")
 def test_user_can_log_out(login_page):
     header = Header(login_page.page)

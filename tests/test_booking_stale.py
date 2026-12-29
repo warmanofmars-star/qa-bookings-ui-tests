@@ -7,6 +7,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from checks import submit_for_rejection
 from config import ADMIN, USER
 from pages.notification import ErrorNotification
 
@@ -35,10 +36,9 @@ def test_cancelled_booking_cannot_be_saved(open_bookings, create_booking, saved_
     form.fill({"notes": "Поздний заезд"})
     cancelled = api_as(USER).cancel(booking["id"])
 
-    form.submit()
+    submit_for_rejection(form, saved_bookings, before=[cancelled])
 
     expect(form.error).to_contain_text("A cancelled booking cannot be modified")
-    assert saved_bookings() == [cancelled]
 
 
 @pytest.mark.br("BR-09", "BR-11")
@@ -72,7 +72,6 @@ def test_deleted_booking_cannot_be_saved(open_bookings, create_booking, saved_bo
     form.fill({"notes": "Поздний заезд"})
     api_as(ADMIN).delete(booking["id"])
 
-    form.submit()
+    submit_for_rejection(form, saved_bookings)
 
     expect(form.error).to_contain_text(f"Booking {booking['id']} not found")
-    assert saved_bookings() == []

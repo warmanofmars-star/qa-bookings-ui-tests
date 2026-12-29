@@ -62,6 +62,10 @@ class BookingsApi:
         params = {"sort": "-createdAt", "limit": 100}
         return self._send("GET", "/api/bookings", params=params)["items"]
 
+    def created_at(self, booking_id):
+        """Время создания из самой брони, а не из списка."""
+        return self._send("GET", f"/api/bookings/{booking_id}")["createdAt"]
+
     def _set_status(self, booking_id, status):
         return self._send("PATCH", f"/api/bookings/{booking_id}/status", json={"status": status})
 

@@ -23,6 +23,7 @@ class BookingRow:
         # Сумма и число ночей показаны в одной ячейке.
         self.total = root.get_by_test_id("booking-total")
         self.status = root.get_by_test_id("booking-status")
+        self.created = root.get_by_test_id("booking-created")
         self.actions = root.get_by_role("button")
         self.edit_button = root.get_by_role("button", name="Изменить")
         self.confirm_button = root.get_by_role("button", name="Подтвердить")

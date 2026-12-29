@@ -12,10 +12,13 @@ import known_defects
 BUILD = "3.0.0"
 real_fetch_build_version = known_defects.fetch_build_version
 
+UI_URL = "https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/7"
+API_URL = "https://github.com/warmanofmars-star/qa-bookings-api-tests/issues/7"
+
 REGISTRY = """
-- issue: 7
+- issue: ui#7
   title: total is wrong
-  url: https://example.com/issues/7
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/7
   builds: ["3.0.0"]
   match: ["never seen", "total is \\\\d+"]
   tests:
@@ -132,9 +135,7 @@ def test_known_failure_is_xfailed(run, test):
 
     result.assert_outcomes(xfailed=1)
     assert result.ret == pytest.ExitCode.OK
-    result.stdout.fnmatch_lines(
-        [f"XFAIL *{test} - known defect #7: total is wrong (https://example.com/issues/7)"]
-    )
+    result.stdout.fnmatch_lines([f"XFAIL *{test} - known defect ui#7: total is wrong ({UI_URL})"])
 
 
 def test_other_failure_stays_failed(run):
@@ -144,7 +145,7 @@ def test_other_failure_stays_failed(run):
     result.stdout.fnmatch_lines(
         [
             "*page is closed*",
-            "expected known defect #7, but the failure is different — investigate",
+            "expected known defect ui#7, but the failure is different — investigate",
             "  expected match: never seen",
             "  expected match: total is \\d+",
         ]
@@ -156,7 +157,7 @@ def test_passed_test_looks_fixed(run):
 
     result.assert_outcomes(failed=1)
     result.stdout.fnmatch_lines(
-        ["#7 looks fixed on 3.0.0: test passed — close the issue and remove the entry *"]
+        ["ui#7 looks fixed on 3.0.0: test passed — close the issue and remove the entry *"]
     )
 
 
@@ -206,7 +207,7 @@ def test_id_with_browser_works_only_in_it(run):
 
 
 STALE = REGISTRY + "    - tests/test_sample.py::test_one_case[removed]\n"
-STALE_WARNING = "*test_one_case[[]removed[]] (#7) is not among collected tests*"
+STALE_WARNING = "*test_one_case[[]removed[]] (ui#7) is not among collected tests*"
 
 
 def test_unknown_id_is_reported_in_full_run(run):
@@ -235,9 +236,9 @@ def test_unknown_id_is_not_reported_in_partial_run(run, tests, options):
     "registry,message",
     [
         (REGISTRY.replace("  title: total is wrong\n", ""), "entry 1: missing fields ['title']"),
-        (REGISTRY + "  build: 1\n", "entry 1 (#7): unknown fields ['build']"),
-        (REGISTRY.replace("never seen", "("), "entry 1 (#7): bad match regex '('"),
-        (REGISTRY.replace('["3.0.0"]', "3.0.0"), "(#7): builds must be a non-empty list"),
+        (REGISTRY + "  build: 1\n", "entry 1 (ui#7): unknown fields ['build']"),
+        (REGISTRY.replace("never seen", "("), "entry 1 (ui#7): bad match regex '('"),
+        (REGISTRY.replace('["3.0.0"]', "3.0.0"), "(ui#7): builds must be a non-empty list"),
         ("issue: 7", "expected a list of defects"),
         ("- issue: [", "not a valid YAML file"),
     ],
@@ -250,6 +251,76 @@ def test_broken_registry_stops_run(run, registry, message):
     assert message in result.stderr.str()
 
 
+@pytest.mark.parametrize("issue", ["7", "'7'", "'#7'", "web#7", "ui#", "ui#07", "ui-7", "ui#7a"])
+def test_issue_without_project_stops_run(run, issue):
+    result = run("test_defect", registry=REGISTRY.replace("issue: ui#7", f"issue: {issue}"))
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    message = "entry 1: issue must be a project and a number, like ui#6 or api#6, got "
+    assert message in result.stderr.str()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [API_URL, UI_URL.removesuffix("7") + "8", f"{UI_URL}1", "https://example.com/issues/7"],
+    ids=["other_project", "other_number", "longer_number", "other_site"],
+)
+def test_url_of_other_issue_stops_run(run, url):
+    result = run("test_defect", registry=REGISTRY.replace(UI_URL, url))
+
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    assert f"entry 1 (ui#7): url must be {UI_URL}, got {url}" in result.stderr.str()
+
+
+# --- Одинаковые номера в двух проектах ---
+
+# Свой тест у каждого проекта и один общий: он есть в обеих записях.
+SAME_NUMBER = f"""
+- issue: ui#7
+  title: total is wrong
+  url: {UI_URL}
+  builds: ["3.0.0"]
+  match: total is 5
+  tests:
+    - tests/test_sample.py::test_defect
+    - tests/test_sample.py::test_other_failure
+- issue: api#7
+  title: page is closed too early
+  url: {API_URL}
+  builds: ["3.0.0"]
+  match: page is closed
+  tests:
+    - tests/test_sample.py::test_other_failure
+    - tests/test_sample.py::test_fixed
+"""
+
+
+@pytest.mark.parametrize("options", [[], ["-n", "2"]], ids=["one_process", "parallel"])
+def test_same_number_in_two_projects_is_counted_apart(pytester, run, options):
+    pytester.makeconftest(PARALLEL_CONFTEST)
+
+    result = run(
+        "test_defect", "test_other_failure", "test_fixed", registry=SAME_NUMBER, options=options
+    )
+
+    # Общий тест упал так, как описано в api#7, поэтому для ui#7 он не считается.
+    result.assert_outcomes(xfailed=2, failed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "issue    xfailed  different  fixed  title",
+            "ui#7           1          0      0  total is wrong",
+            "api#7          1          0      1  page is closed too early",
+            "  tests/test_sample.py::test_fixed: api#7 looks fixed*",
+        ]
+    )
+    result.stdout.fnmatch_lines_random(
+        [
+            f"XFAIL *test_defect - known defect ui#7: total is wrong ({UI_URL})",
+            f"XFAIL *test_other_failure - known defect api#7: page is closed too early ({API_URL})",
+        ]
+    )
+
+
 # --- Сводка, отключение, версия сборки ---
 
 
@@ -259,10 +330,10 @@ def test_summary_counts_results(run):
     result.stdout.fnmatch_lines(
         [
             "*known defects on 3.0.0*",
-            "issue  xfailed  different  fixed  title",
-            "#7           3          1      1  total is wrong",
+            "issue    xfailed  different  fixed  title",
+            "ui#7           3          1      1  total is wrong",
             "  tests/test_sample.py::test_other_failure: *the failure is different*",
-            "  tests/test_sample.py::test_fixed: #7 looks fixed*",
+            "  tests/test_sample.py::test_fixed: ui#7 looks fixed*",
         ]
     )
 
@@ -364,14 +435,14 @@ def test_parallel_run_has_one_summary_with_total_counts(run_two_files):
     result.stdout.fnmatch_lines(
         [
             "*known defects on 3.0.0*",
-            "issue  xfailed  different  fixed  title",
-            "#7           9          1      2  total is wrong",
+            "issue    xfailed  different  fixed  title",
+            "ui#7           9          1      2  total is wrong",
         ]
     )
     output = result.stdout.str()
     assert output.count("known defects on 3.0.0") == 1
     for test in ("test_sample.py::test_fixed", "test_second.py::test_fixed"):
-        assert output.count(f"  tests/{test}: #7 looks fixed") == 1
+        assert output.count(f"  tests/{test}: ui#7 looks fixed") == 1
 
 
 def test_unknown_id_is_reported_once_in_parallel_run(run_two_files):

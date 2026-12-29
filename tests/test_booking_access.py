@@ -40,7 +40,7 @@ def test_admin_sees_bookings_of_all_users(open_bookings, create_booking, booking
     ids=["edit", "confirm", "cancel"],
 )
 def test_admin_manages_booking_of_user(
-    open_bookings, create_booking, saved_bookings, api_as, booking_tag, action, changes
+    open_bookings, create_booking, saved_bookings, booking_tag, action, changes
 ):
     booking = create_booking(USER)
     expected = {**booking, **changes}
@@ -59,5 +59,5 @@ def test_admin_manages_booking_of_user(
     # Сравниваются все поля, в том числе владелец (ownerId).
     [saved] = saved_bookings()
     assert saved == {**expected, "updatedAt": saved["updatedAt"]}
-    assert saved in api_as(USER).last_bookings()
+    assert saved in saved_bookings(USER)
     expect_row(open_bookings(USER).row_of(booking["id"]), expected)

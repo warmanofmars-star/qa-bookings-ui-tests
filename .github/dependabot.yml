@@ -1,0 +1,63 @@
+# Dependabot: PR с новыми версиями раз в месяц. Как их принимать и что бот не трогает —
+# docs/development.md, «Dependabot».
+# Синтаксис: https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
+version: 2
+
+updates:
+  # Один PR меняет оба lock-файла.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      # monthly — всегда 1-е число.
+      interval: monthly
+      time: "09:00"
+      timezone: Asia/Jerusalem
+    # Худший случай: группа, ruff, playwright и мажорные версии остальных 10 прямых пакетов.
+    open-pull-requests-limit: 13
+    # Нижние границы в *.in бот меняет, только если новая версия в них не входит.
+    versioning-strategy: increase-if-necessary
+    groups:
+      # Мажорные сюда не входят и приходят отдельными PR.
+      python-minor-patch:
+        patterns: ["*"]
+        exclude-patterns:
+          # В этом PR нужно руками обновить rev в .pre-commit-config.yaml.
+          - ruff
+          # Меняется Chromium: упавшие тесты не должны задерживать остальные пакеты.
+          # pytest-playwright — в группе: это плагин pytest, версию браузера он не задаёт.
+          - playwright
+        update-types: [minor, patch]
+
+  # Одним PR: upload-artifact и download-artifact лучше менять вместе.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: "09:00"
+      timezone: Asia/Jerusalem
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Только Dockerfile. Для compose нужна запись docker-compose, её нет намеренно:
+  # образы стенда и mongo:7 обновляются руками.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+      time: "09:00"
+      timezone: Asia/Jerusalem
+    ignore:
+      # Python 3.15 — руками. Патчи 3.14.x и новый digest бот предлагает.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: monthly
+      time: "09:00"
+      timezone: Asia/Jerusalem
+    ignore:
+      # Версию ruff ведёт запись pip, совпадение проверяет selftests/test_versions.py.
+      - dependency-name: https://github.com/astral-sh/ruff-pre-commit

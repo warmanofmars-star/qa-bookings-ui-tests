@@ -20,6 +20,15 @@
 !ci/notify_telegram.sh
 !env/rc.env
 !scripts/pre_push_tests.py
+# В этих файлах selftests/test_versions.py сверяет версии.
+!.github/workflows/
+!.pre-commit-config.yaml
+!Dockerfile
+!Jenkinsfile
+!ci/run.sh
+!compose.ci.yaml
+!env/compose.yaml
+!requirements-dev.txt
 
 tests/demos
 **/__pycache__

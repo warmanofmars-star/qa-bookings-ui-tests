@@ -24,6 +24,8 @@ def log_in(login_page, user):
 
 def statistics_texts(page):
     """Открыть «Статистику» впервые в этой вкладке и прочитать все числа."""
+    # Таблица загружена: иначе её запрос мог бы уйти уже после выхода, без токена.
+    expect(BookingsPage(page).counter).to_contain_text("Показано")
     Header(page).open_section("Статистика")
     values = StatisticsPage(page).values
     expect(values).to_have_count(STATISTICS_VALUES)

@@ -1,6 +1,6 @@
 """Раздел «Бронирования»: открывается сразу после входа."""
 
-import re
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Locator, Page
 
@@ -100,8 +100,15 @@ class BookingsPage:
         Поиск уходит на сервер не сразу, а через долю секунды после ввода. Ждём отправки
         каждого запроса: иначе он уйдёт уже во время следующего действия теста.
         """
+        # До первой загрузки счётчик пустой. Она взяла бы значение из поля и сошла бы за поиск.
+        self.counter.filter(has_text="Показано").wait_for()
+
+        def is_search(request):
+            url = urlsplit(request.url)
+            return url.path == "/api/bookings" and parse_qs(url.query).get(name) == [str(value)]
+
         for name, value in values.items():
-            with self.page.expect_request(re.compile(rf"/api/bookings\?(.*&)?{name}=")):
+            with self.page.expect_request(is_search):
                 if name == "status":
                     self.filters[name].select_option(value)
                 else:

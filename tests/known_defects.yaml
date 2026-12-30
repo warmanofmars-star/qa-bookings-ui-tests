@@ -118,6 +118,16 @@
   tests:
     - tests/test_failed_loading.py::test_new_booking_without_rooms_shows_error
 
+- issue: ui#31
+  title: Late 401 for a request of the previous login closes the new login
+  url: https://github.com/warmanofmars-star/qa-bookings-ui-tests/issues/31
+  builds: ["3.0.0", "3.1.0-rc"]
+  # До этой проверки тест убедился, что новый вход удался, а 401 — ответ на старый запрос.
+  match: 'Поздний ответ на запрос прошлого входа закрыл новый вход\nActual value: visible'
+  tests:
+    - tests/test_expired_login.py::test_late_401_does_not_close_new_login
+    - tests/test_expired_login.py::test_late_401_after_logout_does_not_close_new_login
+
 # --- Дефекты сервера: issue в проекте qa-bookings-api-tests ---
 
 - issue: api#2

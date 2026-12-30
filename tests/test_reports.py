@@ -13,6 +13,7 @@ from config import ADMIN, OTHER_USER, USER
 from data.builders import free_slot
 from data.report_csv import HEADER, expected_csv_row, read_report
 from failures import CHECK_REPORT, DOWNLOAD_REPORT, HTTP_500, ORDER_REPORT, broken
+from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.notification import ErrorNotification, SuccessNotification
 from pages.reports_page import ReportsPage
@@ -48,6 +49,11 @@ def download_rows(report):
     assert header == HEADER
     expect(report.rows_count).to_have_text(str(len(rows)))
     return rows
+
+
+def expect_table_loaded(page):
+    """Таблица броней загружена: её запрос уже не уйдёт после выхода, без токена."""
+    expect(BookingsPage(page).counter).to_contain_text("Показано")
 
 
 def ids(rows):
@@ -146,6 +152,7 @@ def test_next_user_does_not_see_reports_of_previous_one(login_page):
     report = reports.create()
     # Отчёт готов, и приложение больше не спрашивает о нём: выход этому не мешает.
     expect_ready(report)
+    expect_table_loaded(login_page.page)
 
     header.logout()
     login_page.login(OTHER_USER["email"], OTHER_USER["password"])
@@ -182,6 +189,7 @@ def test_report_becomes_ready_after_new_login(login_page):
     ):
         report = ReportsPage(page).create()
     expect(report.status).to_have_text("processing")
+    expect_table_loaded(page)
 
     try:
         with page.expect_response(

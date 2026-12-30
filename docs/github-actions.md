@@ -6,7 +6,8 @@
 | `ui-tests.yml` | pull request, push в `main`, вручную | все UI-тесты на чистом стенде: job **3.0.0 (gate)** и **3.1.0-rc**, затем общий отчёт Allure. На `main` он публикуется на GitHub Pages. В конце — [уведомление в Telegram](#уведомления-в-telegram) |
 
 Обе job с тестами независимы: упавшая не останавливает другую. Новый push в pull request отменяет его старый прогон.
-Вся логика — в `ci/run.sh`, тот же прогон можно [запустить локально](development.md#ci-прогон-локально).
+Вся логика — в `ci/run.sh`, тот же прогон можно [запустить локально](development.md#ci-прогон-локально). Его же запускает [Jenkins](jenkins-setup.md),
+там свои статусы и уведомления.
 
 Запустить вручную: Actions → ui-tests → Run workflow.
 
@@ -87,7 +88,7 @@ https://warmanofmars-star.github.io/qa-bookings-ui-tests/ — вход в GitHub
 ## Уведомления в Telegram
 
 Последняя job, **Telegram notification**, отправляет итог прогона. На его цвет она не влияет, в обязательные проверки
-её не добавляйте.
+её не добавляйте. У сообщений [Jenkins](jenkins-setup.md#telegram) другой заголовок: «QA Bookings UI, Jenkins».
 
 | Событие | Сообщение |
 |---|---|

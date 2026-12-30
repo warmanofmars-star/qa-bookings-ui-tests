@@ -41,8 +41,10 @@ pre-commit install
 | `selftests/` | проверка реестра, плагина для `-n`, защиты уборки пользователей, выбора стенда, отчётов CI и Allure, уведомлений, маскировки секретов, без стенда и браузера |
 | `ci/` | CI-прогон: `run.sh` — команды, `run_tests.py` — запуск внутри образа и общий отчёт, `junit_summary.py` — сводка для GitHub, `telegram_text.py` и `notify_telegram.sh` — текст и отправка [уведомления](github-actions.md#уведомления-в-telegram) |
 | `Dockerfile`, `.dockerignore`, `compose.ci.yaml` | образ тестов и чистый стенд для CI |
+| `Jenkinsfile` | стадии и статусы сборки в Jenkins |
 | `docs/COVERAGE.md` | карта покрытия и открытые вопросы к требованиям |
 | `docs/github-actions.md` | прогоны на GitHub: секрет, образы стенда, артефакты, частые ошибки |
+| `docs/jenkins-setup.md` | сборки в Jenkins: создание job, стадии и статусы, частые ошибки |
 | `tests/demos/`, `practice/` | учебные примеры, в обычный прогон не входят |
 | `env/` | Docker Compose для стендов, `rc.env` — значения для стенда rc |
 | `scripts/`, `tools/` | служебные скрипты |
@@ -224,7 +226,7 @@ python -m pytest -m serial
 
 ### CI-прогон локально
 
-Тот же прогон, что на GitHub: образ тестов и чистый стенд в Docker. Python и браузер на компьютере не нужны,
+Тот же прогон, что на GitHub и в [Jenkins](jenkins-setup.md): образ тестов и чистый стенд в Docker. Python и браузер на компьютере не нужны,
 нужны только Docker и оба образа приложения. Стенды 8091 и 8092 прогон не трогает, но одновременно с тестами на них
 не запускайте: помешают по времени.
 
@@ -234,6 +236,7 @@ Bash (в Windows — Git Bash):
 export COMPOSE_PROJECT_NAME=qaui-ci-local
 sh ci/run.sh prepare
 sh ci/run.sh build
+sh ci/run.sh selftests
 sh ci/run.sh stable
 sh ci/run.sh rc
 sh ci/run.sh report
@@ -244,12 +247,14 @@ sh ci/run.sh down
 |---|---|
 | `prepare` | показывает версии Docker, проверяет `compose.ci.yaml` и наличие образов приложения |
 | `build` | собирает образ тестов. После правки теста выполните снова: код лежит в образе |
+| `selftests` | selftests в образе тестов, без сети и стенда. Результат: `reports/junit-selftests.xml`. Им нужен новый файл проекта — добавьте его в `.dockerignore` |
 | `stable`, `rc` | пустой стенд, параллельный запуск, затем `serial`. Результат: `reports/junit-stable.xml`, `reports/screenshots-stable/` и `reports/allure-results-stable/`, для rc — `-rc` |
 | `report` | складывает результаты Allure обеих сборок в `reports/allure-results/` и ищет в них секреты ([отчёт Allure](#отчёт-allure)) |
 | `down` | удаляет контейнеры, сеть и тома своего проекта и старые версии образа тестов |
 
-После `stable` и `rc` можно добавить параметры pytest: `sh ci/run.sh rc tests/test_login.py`. Параметры `-m`, `-n`
-и `-x` не добавляйте: отбором и числом процессов управляет сам прогон, а остановка на первом падении даст код 2.
+После `selftests`, `stable` и `rc` можно добавить параметры pytest: `sh ci/run.sh rc tests/test_login.py`.
+Для `stable` и `rc` параметры `-m`, `-n` и `-x` не добавляйте: отбором и числом процессов управляет сам прогон,
+а остановка на первом падении даст код 2.
 
 | Код | Что значит |
 |---|---|
@@ -605,6 +610,7 @@ python tools/restore_checkpoint.py путь/к/CP-1B.zip
 | `git push` | UI-стенд отвечает на `/ready`, затем все тесты в два запуска: `python -m pytest -q -n 6` и `python -m pytest -q -m serial`. Второй идёт, даже если упал первый; push останавливает падение любого. `STAND`, `BASE_URL`, `MONGO_URL` и `MONGO_DB` из терминала не учитываются |
 | GitHub, `lint.yml` (pull request и push в `main`) | те же проверки, что при commit, проверка `ci/run.sh`, `pytest --collect-only` (тесты импортируются и собираются) и `pytest selftests`. Стенд и браузер не нужны |
 | GitHub, `ui-tests.yml` (pull request, push в `main`, вручную) | все UI-тесты на 3.0.0 и 3.1.0-rc, у каждой сборки свой чистый стенд, затем отчёт Allure: [github-actions.md](github-actions.md) |
+| Jenkins, `Jenkinsfile` (push в ветку job, вручную) | selftests в образе тестов, все UI-тесты на 3.0.0 и 3.1.0-rc, отчёт Allure: [jenkins-setup.md](jenkins-setup.md) |
 
 Если хук что-то исправил, коммит останавливается: проверьте изменения, сделайте `git add`
 и повторите коммит.

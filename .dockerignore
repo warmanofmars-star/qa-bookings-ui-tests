@@ -1,4 +1,4 @@
-# Белый список: исключаем всё и разрешаем только то, что нужно для запуска тестов.
+# Белый список: исключаем всё и разрешаем только то, что нужно для запуска тестов и selftests.
 # Поэтому .git, .venv, .idea, test-results, practice, tools и секреты в образ не попадут.
 *
 
@@ -12,6 +12,14 @@
 !tests/
 !ci/run_tests.py
 !ci/scan_report_secrets.py
+
+# Это читают и запускают selftests.
+!selftests/
+!ci/junit_summary.py
+!ci/telegram_text.py
+!ci/notify_telegram.sh
+!env/rc.env
+!scripts/pre_push_tests.py
 
 tests/demos
 **/__pycache__

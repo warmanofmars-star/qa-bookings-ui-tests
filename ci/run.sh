@@ -1,18 +1,19 @@
 #!/bin/sh
-# Запуск UI-тестов в CI на своём чистом стенде (GitHub Actions, потом Jenkins).
+# Запуск UI-тестов в CI на своём чистом стенде (GitHub Actions, Jenkins).
 # Только POSIX sh и Docker: Python есть лишь в образе тестов.
 #
 #   COMPOSE_PROJECT_NAME=qaui-ci-local sh ci/run.sh <команда> [аргументы pytest]
 #
-#   prepare  версии Docker, проверка compose.ci.yaml, наличие образов стенда
-#   build    сборка образа тестов (до 3 попыток)
-#   stable   тесты на 3.0.0     → reports/junit-stable.xml, screenshots-stable/, allure-results-stable/
-#   rc       тесты на 3.1.0-rc  → reports/junit-rc.xml, screenshots-rc/, allure-results-rc/
-#   report   результаты Allure обеих сборок (или одной) → reports/allure-results/
-#            и проверка на секреты. Сам отчёт из них строит allure generate
-#   down     убрать контейнеры, сеть и тома проекта, старые версии образа тестов
+#   prepare    версии Docker, проверка compose.ci.yaml, наличие образов стенда
+#   build      сборка образа тестов (до 3 попыток)
+#   selftests  проверка самих инструментов, без сети и стенда → reports/junit-selftests.xml
+#   stable     тесты на 3.0.0     → reports/junit-stable.xml, screenshots-stable/, allure-results-stable/
+#   rc         тесты на 3.1.0-rc  → reports/junit-rc.xml, screenshots-rc/, allure-results-rc/
+#   report     результаты Allure обеих сборок (или одной) → reports/allure-results/
+#              и проверка на секреты. Сам отчёт из них строит allure generate
+#   down       убрать контейнеры, сеть и тома проекта, старые версии образа тестов
 #
-# Коды выхода stable и rc:
+# Коды выхода selftests, stable и rc:
 #   0 — все тесты прошли; 1 — есть упавшие;
 #   2 — сбой инфраструктуры (нет образа, стенд не поднялся, нет отчёта, тестов 0, иной код pytest).
 #
@@ -108,6 +109,45 @@ cmd_build() {
         [ "$attempt" -lt 3 ] && sleep $((attempt * 10))
     done
     infra "образ тестов не собрался за 3 попытки"
+    exit 2
+}
+
+# Число тестов из отчёта pytest; пусто — отчёт не тот.
+report_tests() {
+    sed -n 's/.*<testsuite [^>]*tests="\([0-9][0-9]*\)".*/\1/p' "$1" | head -n 1
+}
+
+cmd_selftests() {
+    ctr=$P-selftests
+    report=$REPORTS/junit-selftests.xml
+    # Старый отчёт не должен сойти за новый.
+    rm -f "$report"
+    mkdir -p "$REPORTS"
+    need_image "$TESTS_CI_IMAGE" "образ тестов: сначала build" || exit 2
+    docker rm -f "$ctr" >/dev/null 2>&1
+    # Свой параметр — последним: отчёт всегда там, где его ищут.
+    docker run --init --name "$ctr" --network none --entrypoint python "$TESTS_CI_IMAGE" \
+        -m pytest -p no:cacheprovider selftests "$@" --junitxml=/reports/junit-selftests.xml
+    code=$(exit_code "$ctr")
+    [ -z "$code" ] || docker cp "$ctr:/reports/junit-selftests.xml" "$report" >/dev/null 2>&1
+    docker rm -f "$ctr" >/dev/null 2>&1
+
+    # Код 1 даёт и авария самого Python, поэтому без отчёта с тестами он не считается.
+    total=
+    [ ! -s "$report" ] || total=$(report_tests "$report")
+    if [ -z "$code" ]; then
+        infra "контейнер selftests не запускался"
+    elif [ "${total:-0}" -eq 0 ]; then
+        infra "нет отчёта selftests или в нём нет тестов (код pytest $code)"
+    elif [ "$code" -eq 0 ]; then
+        log "selftests прошли: $total, отчёт: $report"
+        exit 0
+    elif [ "$code" -eq 1 ]; then
+        log "есть упавшие selftests, всего $total, отчёт: $report"
+        exit 1
+    else
+        infra "selftests прерваны (код pytest $code)"
+    fi
     exit 2
 }
 
@@ -267,8 +307,8 @@ cmd_report() {
 # Удаляем только своё, по имени проекта и метке своего образа. Никаких prune.
 cmd_down() {
     log "уборка проекта $P"
-    # Контейнер проверки отчёта создан не через compose. Обычно его уже нет.
-    docker rm -f "$P-report" >/dev/null 2>&1
+    # Эти контейнеры созданы не через compose. Обычно их уже нет.
+    docker rm -f "$P-report" "$P-selftests" >/dev/null 2>&1
     dc down --volumes --remove-orphans --timeout 10
     result=$?
     # Старые версии образа тестов: после новой сборки они остались без имени.
@@ -281,9 +321,9 @@ cmd_down() {
 command=${1:-}
 [ $# -gt 0 ] && shift
 case $command in
-    prepare | build | stable | rc | report | down) ;;
+    prepare | build | selftests | stable | rc | report | down) ;;
     *)
-        echo "usage: sh ci/run.sh prepare|build|stable|rc|report|down [аргументы pytest]" >&2
+        echo "usage: sh ci/run.sh prepare|build|selftests|stable|rc|report|down [аргументы pytest]" >&2
         exit 2
         ;;
 esac
@@ -292,6 +332,7 @@ cd "$(dirname "$0")/.." || exit 2
 case $command in
     prepare) cmd_prepare ;;
     build) cmd_build ;;
+    selftests) cmd_selftests "$@" ;;
     stable) run_suite stable "$STAND_IMAGE" "$@" ;;
     rc) run_suite rc "$STAND_RC_IMAGE" "$@" ;;
     report) cmd_report ;;

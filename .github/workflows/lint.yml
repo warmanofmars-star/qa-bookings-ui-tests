@@ -1,4 +1,4 @@
-# Проверки качества кода на GitHub: хуки стадии pre-commit, ci/run.sh, сбор тестов pytest и selftests.
+# Проверки качества кода на GitHub: хуки стадии pre-commit, ci/*.sh, сбор тестов pytest и selftests.
 # Стенд и браузер здесь не нужны. Сами UI-тесты на своём стенде запускает ui-tests.yml.
 name: lint
 
@@ -49,10 +49,10 @@ jobs:
         run: pre-commit run --all-files --show-diff-on-failure
 
       # shellcheck уже установлен на раннере GitHub. dash — строгий POSIX sh, без расширений bash.
-      - name: Скрипт ci/run.sh (синтаксис и shellcheck)
+      - name: Скрипты ci/*.sh (синтаксис и shellcheck)
         run: |
-          dash -n ci/run.sh
-          shellcheck ci/run.sh
+          for script in ci/*.sh; do dash -n "$script"; done
+          shellcheck ci/*.sh
 
       - name: Тесты импортируются и собираются (без браузера и запросов к стенду)
         run: python -m pytest --collect-only -q

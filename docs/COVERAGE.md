@@ -21,6 +21,8 @@ Results on 29 December 2026: `python -m pytest -n 6`, then `python -m pytest -m 
 `xfailed` means that the test failed because of a [known defect](#known-defects). With `--no-known-defects`
 these tests are reported as failed. No known UI defect is fixed in 3.1.0-rc.
 
+Dependabot proposes new versions of the test tools every month, and each of its pull requests runs all tests on both builds: [development.md](development.md#dependabot).
+
 ## Business rules
 
 | Rule | Status | Covered by | Missing |

@@ -38,10 +38,11 @@ pre-commit install
 | `tests/allure_report.py`, `tests/masking.py` | отчёт Allure и маскировка секретов в нём, работают только с `--alluredir` |
 | `tests/parallel_run.py` | плагин pytest для запуска с `-n`: маркер `serial`, предел числа процессов |
 | `tests/` | тесты |
-| `selftests/` | проверка реестра, плагина для `-n`, защиты уборки пользователей, выбора стенда, отчётов CI и Allure, уведомлений, маскировки секретов, без стенда и браузера |
+| `selftests/` | проверка реестра, плагина для `-n`, защиты уборки пользователей, выбора стенда, отчётов CI и Allure, уведомлений, маскировки секретов, совпадения версий, без стенда и браузера |
 | `ci/` | CI-прогон: `run.sh` — команды, `run_tests.py` — запуск внутри образа и общий отчёт, `junit_summary.py` — сводка для GitHub, `telegram_text.py` и `notify_telegram.sh` — текст и отправка [уведомления](github-actions.md#уведомления-в-telegram) |
 | `Dockerfile`, `.dockerignore`, `compose.ci.yaml` | образ тестов и чистый стенд для CI |
 | `Jenkinsfile` | стадии и статусы сборки в Jenkins |
+| `.github/dependabot.yml` | какие версии обновляет [Dependabot](#dependabot) |
 | `docs/COVERAGE.md` | карта покрытия и открытые вопросы к требованиям |
 | `docs/github-actions.md` | прогоны на GitHub: секрет, образы стенда, артефакты, частые ошибки |
 | `docs/jenkins-setup.md` | сборки в Jenkins: создание job, стадии и статусы, частые ошибки |
@@ -97,7 +98,7 @@ docker compose --env-file env/rc.env -f env/compose.yaml stop
 | `python -m pytest tests/test_login.py` | один файл |
 | `python -m pytest --durations=10` | все тесты и десять самых медленных шагов |
 | `python -m pytest --no-known-defects` | все тесты без реестра: известные дефекты видны как обычные падения |
-| `python -m pytest selftests` | проверка реестра, плагина для `-n`, защиты уборки пользователей, выбора стенда и отчётов CI, стенд не нужен. В обычный прогон не входит |
+| `python -m pytest selftests` | проверка реестра, плагина для `-n`, защиты уборки пользователей, выбора стенда, отчётов CI и совпадения версий, стенд не нужен. В обычный прогон не входит |
 
 ### На каком стенде
 
@@ -645,3 +646,64 @@ python -m pip install -r requirements-dev.txt
 
 - После обновления `ruff` поставьте ту же версию в `.pre-commit-config.yaml` (`rev` у `ruff-pre-commit`).
 - После обновления `playwright` снова выполните `python -m playwright install chromium`.
+
+### Dependabot
+
+Бот раз в месяц, 1-го числа в 09:00 (Asia/Jerusalem), ищет новые версии и открывает PR. Первая проверка — сразу после
+появления `.github/dependabot.yml` в `main`. Версии моложе 3 дней он пропускает. Автомержа нет.
+
+| Что | Какие PR |
+|---|---|
+| прямые зависимости Python | минорные и исправления — один общий PR, каждая мажорная — отдельный. PR меняет оба lock-файла |
+| `ruff`, `playwright` | всегда отдельные PR, у них есть [ручные шаги](#ручные-шаги-для-ruff-и-playwright) |
+| GitHub Actions | один общий PR. Версии записаны как `@v7`, поэтому он приходит только с новой мажорной |
+| Python в `Dockerfile` | исправления 3.14.x и новый digest |
+| `pre-commit-hooks` | отдельный PR |
+
+`pytest-playwright` идёт в общем PR: это плагин pytest, Chromium меняется только вместе с `playwright`.
+
+**Принять PR:**
+
+1. Прочитать список изменений, у мажорной версии — весь changelog.
+2. Дождаться зелёных `lint` и `ui-tests` на обеих сборках. Jenkins PR бота не проверяет.
+3. Слить. PR с Python сливайте по одному: они меняют одни и те же файлы, остальные бот перестроит сам.
+4. После PR с Python обновить `main` у себя и выполнить `python -m pip install -r requirements-dev.txt`.
+
+#### Ручные шаги для ruff и playwright
+
+**ruff.** `lint` в этом PR сначала красный: `ruff versions differ`. Так задумано. До слияния в ветке PR поставьте в
+`.pre-commit-config.yaml` тот `rev` у `ruff-pre-commit`, который назван в сообщении. Проще всего прямо на GitHub.
+Если новый ruff нашёл ошибки или форматирует иначе, выполните в этой ветке `pre-commit run --all-files` и закоммитьте правки.
+
+**playwright.** В CI новый Chromium ставится сам, при сборке образа. У себя — после слияния:
+
+```
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+```
+
+#### Что бот не трогает
+
+| Что | Как обновить |
+|---|---|
+| Python 3.15 | вместе: `Dockerfile`, `python-version` в `lint.yml`, `.venv`, оба lock-файла |
+| образы стенда | [github-actions.md](github-actions.md#образы-стенда) |
+| `mongo:7` | вместе: `env/compose.yaml` и `compose.ci.yaml` |
+| Allure | `ALLURE_VERSION` и `ALLURE_SHA256` в `ui-tests.yml`: [github-actions.md](github-actions.md#отчёт-allure) |
+| непрямые зависимости Python (`urllib3`, `certifi`) | `pip-compile` с `--upgrade`, команды [выше](#зависимости) |
+| `rev` у `ruff-pre-commit` | в PR с ruff |
+
+Версии, записанные в нескольких местах, сверяет `selftests/test_versions.py`: `ruff`, lock-файлы, Python, `mongo`,
+сборки приложения, GitHub Actions.
+
+#### Частые ошибки
+
+| Что видно | Что делать |
+|---|---|
+| `секрет GHCR_READ_TOKEN пуст`, `вход в ghcr.io не удался` | завести или заменить токен в разделе секретов **Dependabot**, секретов Actions бот не видит: [github-actions.md](github-actions.md#секрет-ghcr_read_token) |
+| `requirements.txt / requirements-dev.txt differ` | обновился один lock-файл. Комментарий `@dependabot recreate`, не помогло — пересобрать оба руками |
+| «Упавшие тесты» | сравнить с последним прогоном `main`. Там зелёный — дело в новой версии: исправить тест в этой ветке или отказаться от версии |
+| «Сбой инфраструктуры» | перезапустить job |
+| конфликт с `main` | `@dependabot rebase`. Если в ветке есть ваш коммит, бот её сам не обновляет: `@dependabot recreate` соберёт PR заново и **сотрёт** ваши правки |
+| версия не подходит | `@dependabot ignore this major version` (или `minor`, `patch`), в общем PR — `@dependabot ignore <пакет> major version` |
+| PR не пришли | журнал: Insights → Dependency graph → Dependabot |

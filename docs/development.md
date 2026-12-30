@@ -38,8 +38,8 @@ pre-commit install
 | `tests/allure_report.py`, `tests/masking.py` | отчёт Allure и маскировка секретов в нём, работают только с `--alluredir` |
 | `tests/parallel_run.py` | плагин pytest для запуска с `-n`: маркер `serial`, предел числа процессов |
 | `tests/` | тесты |
-| `selftests/` | проверка реестра, плагина для `-n`, защиты уборки пользователей, выбора стенда, отчётов CI и Allure, маскировки секретов, без стенда и браузера |
-| `ci/` | CI-прогон: `run.sh` — команды, `run_tests.py` — запуск внутри образа и общий отчёт, `junit_summary.py` — сводка для GitHub |
+| `selftests/` | проверка реестра, плагина для `-n`, защиты уборки пользователей, выбора стенда, отчётов CI и Allure, уведомлений, маскировки секретов, без стенда и браузера |
+| `ci/` | CI-прогон: `run.sh` — команды, `run_tests.py` — запуск внутри образа и общий отчёт, `junit_summary.py` — сводка для GitHub, `telegram_text.py` и `notify_telegram.sh` — текст и отправка [уведомления](github-actions.md#уведомления-в-telegram) |
 | `Dockerfile`, `.dockerignore`, `compose.ci.yaml` | образ тестов и чистый стенд для CI |
 | `docs/COVERAGE.md` | карта покрытия и открытые вопросы к требованиям |
 | `docs/github-actions.md` | прогоны на GitHub: секрет, образы стенда, артефакты, частые ошибки |

@@ -1,6 +1,7 @@
 # UI-тесты на своём чистом стенде (compose.ci.yaml). Вся логика — в ci/run.sh.
 # Две независимые job: 3.0.0 (gate) и 3.1.0-rc. После них — общий отчёт Allure:
 # артефакт прогона, а на main ещё и живой сайт на GitHub Pages.
+# Последней — уведомление в Telegram (ci/notify_telegram.sh).
 # Образы стенда — приватный пакет ghcr.io, вход токеном из секрета GHCR_READ_TOKEN.
 # PR из форка секретов не получает, поэтому обе job для него пропускаются.
 # Секрет, digest и частые ошибки: docs/github-actions.md.
@@ -211,6 +212,9 @@ jobs:
     timeout-minutes: 15
     outputs:
       pages: ${{ steps.check.outputs.pages }}
+      # Для уведомления: было ли из чего собирать и код повторной проверки на секреты.
+      ready: ${{ steps.check.outputs.ready }}
+      merge_code: ${{ steps.merge.outputs.code }}
     env:
       COMPOSE_PROJECT_NAME: qaui-ci-gha-${{ github.run_id }}-${{ github.run_attempt }}-report
       CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -292,10 +296,12 @@ jobs:
         run: *build-without-cache
 
       - name: Объединение и проверка на секреты (ci/run.sh report)
+        id: merge
         if: ${{ steps.check.outputs.ready == 'true' }}
         run: |
           code=0
           sh ci/run.sh report || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           case $code in
             0) ;;
             1) echo "::error title=Секреты в результатах Allure::отчёт не собран" ;;
@@ -383,6 +389,9 @@ jobs:
       && needs.allure-report.outputs.pages == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Пусто, если на сайте уже отчёт более нового прогона.
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
     permissions:
       pages: write
       id-token: write
@@ -472,3 +481,63 @@ jobs:
             echo
             echo "[$PAGE_URL]($PAGE_URL): открывается в браузере, вход в GitHub не нужен."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # main и ручной запуск — всегда. PR — только при упавшей job или таймауте (cancelled).
+  # Отменённый прогон, PR из форка и PR Dependabot — без уведомления.
+  notify:
+    name: Telegram notification
+    needs: [ui-tests, allure-report, publish-report]
+    if: >-
+      ${{ !cancelled()
+      && (github.event_name != 'pull_request'
+      || (github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Сбой уведомления не красит прогон.
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Нет артефактов — не сбой: сообщение скажет, что чисел нет.
+      - name: JUnit обеих сборок
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ui-tests-*
+          path: reports
+          merge-multiple: true
+
+      # Название PR и ветка — чужой текст: только через окружение, не подстановкой в run.
+      - name: Текст сообщения
+        env:
+          UI_RESULT: ${{ needs.ui-tests.result }}
+          STABLE_TESTS: ${{ needs.ui-tests.outputs.tests_stable }}
+          RC_TESTS: ${{ needs.ui-tests.outputs.tests_rc }}
+          STABLE_ALLURE: ${{ needs.ui-tests.outputs.allure_stable }}
+          RC_ALLURE: ${{ needs.ui-tests.outputs.allure_rc }}
+          ALLURE_RESULT: ${{ needs.allure-report.result }}
+          REPORT_READY: ${{ needs.allure-report.outputs.ready }}
+          MERGE_CODE: ${{ needs.allure-report.outputs.merge_code }}
+          PUBLISH_RESULT: ${{ needs.publish-report.result }}
+          PAGE_URL: ${{ needs.publish-report.outputs.page_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          python3 ci/telegram_text.py reports > "$RUNNER_TEMP/telegram.txt"
+          cat "$RUNNER_TEMP/telegram.txt"
+
+      # Секреты — только в env этого шага.
+      - name: Отправка (ci/notify_telegram.sh)
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TELEGRAM_TO }}
+        run: |
+          TG_TEXT=$(cat "$RUNNER_TEMP/telegram.txt")
+          export TG_TEXT
+          sh ci/notify_telegram.sh

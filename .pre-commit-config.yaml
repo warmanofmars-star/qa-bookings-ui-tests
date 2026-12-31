@@ -35,6 +35,16 @@ repos:
 
   - repo: local
     hooks:
+      # Английская и русская версии README не разошлись. Скрипт сам знает свои
+      # пары файлов, поэтому имена ему не передаём.
+      - id: check-translations
+        name: README на двух языках согласованы
+        language: python
+        entry: python scripts/check_translations.py
+        files: ^(README(\.ru)?\.md|scripts/check_translations\.py)$
+        pass_filenames: false
+        stages: [pre-commit]
+
       # Все тесты перед push. Нужен запущенный стенд; без него хук объясняет,
       # как поднять стенд или осознанно обойти проверку (git push --no-verify).
       # language: python — pre-commit сам даёт интерпретатор для скрипта,

@@ -20,6 +20,7 @@
 !ci/notify_telegram.sh
 !env/rc.env
 !scripts/pre_push_tests.py
+!scripts/check_translations.py
 # В этих файлах selftests/test_versions.py сверяет версии.
 !.github/workflows/
 !.pre-commit-config.yaml

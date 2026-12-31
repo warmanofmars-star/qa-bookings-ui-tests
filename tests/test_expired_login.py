@@ -13,7 +13,7 @@ from playwright.sync_api import expect
 
 from checks import expect_logged_out, expect_status_and_actions
 from config import ADMIN, OTHER_USER, USER
-from failures import LOAD_BOOKINGS, LOAD_ROOMS
+from failures import LOAD_BOOKINGS, LOAD_ROOMS, hold_first, is_sent, release
 from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
@@ -246,34 +246,6 @@ def test_saved_broken_token_opens_login_form(new_context, user_state):
 
 
 # --- Поздний ответ на запрос прошлого входа ---
-
-
-def is_sent(request):
-    """Условие для page.expect_request."""
-    return lambda sent: sent.method == request.method and request.has_path(sent.url)
-
-
-def hold_first(page, request):
-    """Первый такой запрос ждёт в списке, пока тест его не отпустит. Остальные идут как обычно."""
-    held = []
-
-    def hold(route):
-        if held or route.request.method != request.method:
-            route.fallback()
-        else:
-            held.append(route)
-
-    page.route(request.has_path, hold)
-    return held
-
-
-def release(page, route, send):
-    """Отпустить запрос через send(route), дождаться, пока ответ дойдёт, и вернуть его."""
-    with page.expect_event("requestfinished", lambda request: request == route.request):
-        send(route)
-    # Два кадра: приложение успело бы отреагировать на ответ.
-    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
-    return route.request.response()
 
 
 def expect_still_logged_in(page, user, booking):

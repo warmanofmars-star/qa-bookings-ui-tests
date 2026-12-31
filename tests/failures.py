@@ -1,4 +1,4 @@
-"""Сбои сервера и сети на одной странице: какой запрос сломать и как.
+"""Сбои сервера и сети на одной странице: какой запрос сломать или задержать и как.
 
     with broken(page, LOAD_STATISTICS, HTTP_500):
         header.open_section("Статистика")  # этот запрос получит 500
@@ -109,3 +109,34 @@ def broken(page, request: ApiRequest, failure, times=None):
     finally:
         page.unroute(request.has_path, handle)
     assert sent, f"Сбой не сработал: запрос {request.method} {request.path} не отправлен"
+
+
+# --- Поздний ответ ---
+
+
+def is_sent(request):
+    """Условие для page.expect_request."""
+    return lambda sent: sent.method == request.method and request.has_path(sent.url)
+
+
+def hold_first(page, request):
+    """Первый такой запрос ждёт в списке, пока тест его не отпустит. Остальные идут как обычно."""
+    held = []
+
+    def hold(route):
+        if held or route.request.method != request.method:
+            route.fallback()
+        else:
+            held.append(route)
+
+    page.route(request.has_path, hold)
+    return held
+
+
+def release(page, route, send):
+    """Отпустить запрос через send(route), дождаться, пока ответ дойдёт, и вернуть его."""
+    with page.expect_event("requestfinished", lambda request: request == route.request):
+        send(route)
+    # Два кадра: приложение успело бы отреагировать на ответ.
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    return route.request.response()

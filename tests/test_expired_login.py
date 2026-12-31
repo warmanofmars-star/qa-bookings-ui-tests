@@ -13,7 +13,7 @@ from playwright.sync_api import expect
 
 from checks import expect_logged_out, expect_status_and_actions
 from config import ADMIN, OTHER_USER, USER
-from failures import LOAD_BOOKINGS, LOAD_ROOMS, hold_first, is_sent, release
+from failures import LOAD_BOOKINGS, LOAD_ROOMS, hold_first, is_sent, release, wait_held
 from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.login_page import LoginPage
@@ -268,8 +268,8 @@ def test_late_401_does_not_close_new_login(open_bookings, create_booking):
     page = bookings_page.page
     expire_login(page)
     held = hold_first(page, LOAD_BOOKINGS)
-    with page.expect_request(is_sent(LOAD_BOOKINGS)):
-        bookings_page.refresh()
+    bookings_page.refresh()
+    old_request = wait_held(page, held)
     # Об истёкшем входе приложение узнаёт из ответа на другой запрос.
     with expect_unauthorized(page):
         Header(page).open_section("Статистика")
@@ -277,7 +277,6 @@ def test_late_401_does_not_close_new_login(open_bookings, create_booking):
     log_in_again(page)
     expect(bookings_page.row_of(booking["id"]).root).to_be_visible()
 
-    [old_request] = held
     # Приложение может само отменить старый запрос, тогда опоздавшего ответа не будет.
     if not old_request.request.failure:
         assert release(page, old_request, send_with_broken_token).status == 401
@@ -297,8 +296,8 @@ def test_late_401_after_logout_does_not_close_new_login(create_booking, login_pa
     booking = create_booking(next_user)
     page, header = login_page.page, Header(login_page.page)
     rooms = hold_first(page, LOAD_ROOMS)
-    with page.expect_request(is_sent(LOAD_ROOMS)):
-        login_page.login(USER["email"], USER["password"])
+    login_page.login(USER["email"], USER["password"])
+    rooms_request = wait_held(page, rooms)
     expect(header.user_name).to_have_text(USER["name"])
     header.logout()
     expect(login_page.form).to_be_visible()
@@ -307,9 +306,11 @@ def test_late_401_after_logout_does_not_close_new_login(create_booking, login_pa
     try:
         # Получив номера, приложение запрашивает брони, хотя вход уже закрыт.
         with page.expect_request(is_sent(LOAD_BOOKINGS), timeout=5_000):
-            rooms[0].continue_()
+            rooms_request.continue_()
     except PlaywrightTimeoutError:
-        pass  # после выхода приложение ничего не запрашивает — это тоже правильно
+        # После выхода приложение ничего не запрашивает — это тоже правильно.
+        # Перехват снимаем, иначе он задержал бы первый запрос нового входа.
+        page.unroute(LOAD_BOOKINGS.has_path)
     log_in_again(page, next_user)
     expect(BookingsPage(page).row_of(booking["id"]).root).to_be_visible()
     for old_request in held:
@@ -328,9 +329,8 @@ def test_late_bookings_after_logout_do_not_replace_new_ones(create_booking, logi
     login_page.login(USER["email"], USER["password"])
     expect(bookings_page.counter).to_contain_text("Показано")
     held = hold_first(page, LOAD_BOOKINGS)
-    with page.expect_request(is_sent(LOAD_BOOKINGS)):
-        bookings_page.refresh()
-    [old_request] = held
+    bookings_page.refresh()
+    old_request = wait_held(page, held)
     old_answer = old_request.fetch()  # сервер ответил сразу, до страницы ответ дойдёт позже
     Header(page).logout()
     booking = create_booking(next_user)  # в старом ответе её нет

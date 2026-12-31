@@ -10,6 +10,7 @@
 """
 
 import re
+import time
 from contextlib import contextmanager
 from typing import NamedTuple
 from urllib.parse import urlsplit
@@ -113,6 +114,8 @@ def broken(page, request: ApiRequest, failure, times=None):
 
 # --- Поздний ответ ---
 
+HOLD_TIMEOUT = 30  # секунд, как обычный предел ожидания в Playwright
+
 
 def is_sent(request):
     """Условие для page.expect_request."""
@@ -131,6 +134,18 @@ def hold_first(page, request):
 
     page.route(request.has_path, hold)
     return held
+
+
+def wait_held(page, held):
+    """Дождаться, пока обработчик положит запрос в список held, и вернуть первый из них.
+
+    page.expect_request для этого не годится: событие request приходит раньше вызова обработчика.
+    """
+    deadline = time.monotonic() + HOLD_TIMEOUT
+    while not held:
+        assert time.monotonic() < deadline, f"Запрос не перехвачен за {HOLD_TIMEOUT} с"
+        page.wait_for_timeout(10)  # обработчики вызываются только во время работы Playwright
+    return held[0]
 
 
 def release(page, route, send):

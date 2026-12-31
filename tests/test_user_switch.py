@@ -20,8 +20,8 @@ from failures import (
     ORDER_REPORT,
     broken,
     hold_first,
-    is_sent,
     release,
+    wait_held,
 )
 from pages.booking_form import BookingForm
 from pages.bookings_page import BookingsPage
@@ -218,9 +218,8 @@ def test_guest_name_in_search_is_cleared(booking_tag, login_page):
 def send_and_hold(page, request, act):
     """Отправить запрос через act. Сервер отвечает сразу, а страница ответа ещё не получила."""
     held = hold_first(page, request)
-    with page.expect_request(is_sent(request)):
-        act()
-    [route] = held
+    act()
+    route = wait_held(page, held)
     return route, route.fetch()
 
 

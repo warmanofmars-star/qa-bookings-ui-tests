@@ -14,6 +14,7 @@ from config import ADMIN, OTHER_USER, USER
 from data.builders import nights_between
 from data.rooms import expected_price
 from data.table_set import foreign_booking, own_bookings
+from failures import wait_held
 from pages.bookings_page import BookingsPage
 from pages.notification import ErrorNotification, SuccessNotification
 
@@ -401,8 +402,8 @@ def test_late_response_does_not_replace_newer_one(table, table_set):
     held = []
     page.route(first_request, held.append)  # запрос ждёт, пока тест его не отпустит
     confirmed = matching(table_set.own, {"status": "confirmed"})
-    with page.expect_request(first_request):
-        table.filter_by({"status": "cancelled"})
+    table.filter_by({"status": "cancelled"})
+    wait_held(page, held)
     table.filter_by({"status": "confirmed"})
     expect_table(table, confirmed)
 

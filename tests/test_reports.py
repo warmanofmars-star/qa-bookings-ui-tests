@@ -253,6 +253,6 @@ def test_report_becomes_ready_after_failed_check(open_reports):
         expect(ErrorNotification(reports.page).root).to_be_visible()
 
     # Отчёт, заказанный позже, готов — значит, сервер снова отвечает и времени хватило.
-    # Свой текст: задержка этого отчёта — не дефект #12.
+    # Свой текст: задержка этого отчёта — не дефект ui#12.
     expect_ready(reports.create(), "Контрольный отчёт не готов")
     expect_ready(report)

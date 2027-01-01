@@ -1,5 +1,5 @@
 # Белый список: исключаем всё и разрешаем только то, что нужно для запуска тестов и selftests.
-# Поэтому .git, .venv, .idea, test-results, practice, tools и секреты в образ не попадут.
+# Поэтому .git, .venv, .idea, test-results и секреты в образ не попадут.
 *
 
 !requirements.txt
@@ -31,7 +31,6 @@
 !env/compose.yaml
 !requirements-dev.txt
 
-tests/demos
 **/__pycache__
 **/*.pyc
 **/.pytest_cache

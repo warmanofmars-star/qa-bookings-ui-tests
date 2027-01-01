@@ -13,6 +13,7 @@ from checks import expect_row, money, screen_date, submit_for_rejection
 from config import OTHER_USER, USER
 from data.builders import free_slot, free_slots, nights_between, shift_date
 from data.rooms import ALL_ROOMS, DELUXE, STANDARD, SUITE, category_of, expected_price
+from failures import wait_held
 from pages.bookings_page import BookingsPage
 from pages.header import Header
 from pages.notification import ErrorNotification
@@ -190,8 +191,8 @@ def test_late_search_response_does_not_replace_newer_one(rooms_page, action):
     first_request = re.compile(r"/api/rooms/availability\?.*category=suite")
     held = []
     page.route(first_request, held.append)  # запрос ждёт, пока тест его не отпустит
-    with page.expect_request(first_request):
-        rooms_page.search({**dates, "category": SUITE.name})
+    rooms_page.search({**dates, "category": SUITE.name})
+    wait_held(page, held)
 
     if action == "new_search":
         rooms_page.search({"category": DELUXE.name})
@@ -223,8 +224,8 @@ def test_slow_full_list_does_not_replace_search_result(user_page):
     expect(BookingsPage(user_page).counter).to_contain_text("Показано")
     held = []
     user_page.route(full_list, held.append)  # запрос ждёт, пока тест его не отпустит
-    with user_page.expect_request(full_list):
-        Header(user_page).open_section("Номера")
+    Header(user_page).open_section("Номера")
+    wait_held(user_page, held)
     rooms_page.search({**dates, "category": SUITE.name})
     expect_free_rooms(rooms_page, SUITE.rooms, dates)
 

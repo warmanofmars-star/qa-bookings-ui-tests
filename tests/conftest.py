@@ -145,10 +145,6 @@ def api_as(base_url):
     return get_client
 
 
-def find_by_tag(api, tag):
-    return [item for item in api.last_bookings() if tag in item["name"] or tag in item["email"]]
-
-
 def tagged_bookings(api, tag):
     """Брони с меткой для сверки. Если в списке нет createdAt, оно читается из самой брони.
 
@@ -156,7 +152,7 @@ def tagged_bookings(api, tag):
     Дефекты сервера api#13 (в списке нет createdAt) и api#1 (по id цена строкой) описаны в
     docs/development.md. Сам дефект api#13 ловит test_creation_time_is_shown.
     """
-    bookings = find_by_tag(api, tag)
+    bookings = api.find_by_tag(tag)
     for booking in bookings:
         if "createdAt" not in booking:
             booking["createdAt"] = api.created_at(booking["id"])
@@ -169,7 +165,7 @@ def tag_with_cleanup(admin_api):
     yield tag
 
     errors = []
-    for booking in find_by_tag(admin_api, tag):
+    for booking in admin_api.find_by_tag(tag):
         try:
             admin_api.delete(booking["id"])
         except Exception as error:  # остальные брони всё равно нужно удалить

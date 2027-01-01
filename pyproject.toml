@@ -6,9 +6,6 @@
 # `except A, B:` из PEP 758 — она выглядит как синтаксис Python 2 и путает читателя.
 target-version = "py313"
 line-length = 100
-# Служебные каталоги не проверяем. extend-exclude дополняет встроенный список
-# ruff (.git, .venv, venv, __pycache__ и др.), а не заменяет его.
-extend-exclude = [".idea", ".pytest_cache", ".ruff_cache"]
 
 [tool.ruff.lint]
 select = [

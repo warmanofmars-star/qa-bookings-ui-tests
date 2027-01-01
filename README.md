@@ -74,7 +74,7 @@ All 13 defects are open and exist on both builds.
 
 "Not described directly" means that the requirements do not cover this case. The issue explains why the behaviour looks wrong.
 
-Server defects that are visible on the screen are kept in the [API project](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues). The UI tests now meet seven of them: [the list with tests](docs/COVERAGE.md#known-defects).
+Server defects that are visible on the screen are kept in the [API project](https://github.com/warmanofmars-star/qa-bookings-api-tests/issues). The UI tests currently run into seven of them: [the list with tests](docs/COVERAGE.md#known-defects).
 
 ## Current results
 
@@ -175,4 +175,4 @@ The code in this repository is licensed under the [Apache License 2.0](LICENSE).
 
 The license does not cover the QA Bookings app, its Docker images, its requirements and its API specification. They are course material and are not published here.
 
-<!-- translations: README.md=c967bbfff79e README.ru.md=6b64508f7e93 -->
+<!-- translations: README.md=c720d026fc28 README.ru.md=6b64508f7e93 -->

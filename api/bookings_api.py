@@ -62,6 +62,17 @@ class BookingsApi:
         params = {"sort": "-createdAt", "limit": 100}
         return self._send("GET", "/api/bookings", params=params)["items"]
 
+    def find_by_tag(self, tag):
+        """Брони с меткой теста в name или email.
+
+        По name ищет сервер, поэтому такие брони найдутся, сколько бы новых ни появилось после них.
+        Поиска по email в API нет: если метка только там, бронь должна быть среди последних 100.
+        """
+        found = [b for b in self.last_bookings() if tag in b["name"] or tag in b["email"]]
+        ids = {booking["id"] for booking in found}
+        by_name = self._send("GET", "/api/bookings", params={"name": tag, "limit": 100})["items"]
+        return found + [b for b in by_name if tag in b["name"] and b["id"] not in ids]
+
     def created_at(self, booking_id):
         """Время создания из самой брони, а не из списка."""
         return self._send("GET", f"/api/bookings/{booking_id}")["createdAt"]

@@ -1,6 +1,6 @@
-# Учебное окружение для UI-тестов (QA Bookings + MongoDB).
+# Стенд для UI-тестов (QA Bookings + MongoDB).
 # Это отдельный Compose-проект: свои имя, порты и volume.
-# Стенды предыдущих модулей он не трогает.
+# Другие стенды на этом компьютере он не трогает.
 #
 #   запуск:    docker compose -f env/compose.yaml up -d --wait
 #   состояние: docker compose -f env/compose.yaml ps

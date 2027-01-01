@@ -19,7 +19,7 @@ from data.rooms import STANDARD, category_of
 from db.users_db import TEST_DOMAIN
 
 WINDOW_DAYS = 32  # больше максимума в 30 ночей
-# Бронируем в днях 400–2000 от сегодня: более поздние даты использует tests/demos/demo_flex.py.
+# Бронируем в днях 400–2000 от сегодня. От этих границ зависят число окон и предел процессов.
 FIRST_DAY, LAST_DAY = 400, 2000
 # Сколько окон у процесса в каждом номере. Расчёт — docs/development.md, «Окна дат».
 MAX_WINDOWS = 31 if PROCESSES == 1 else 8
